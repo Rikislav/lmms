@@ -27,7 +27,7 @@ In December 2026 Riki Sluga, the author of the original fork, took the work up a
 | Switching single notes off ("Active"), unfinished in 2018 | Done |
 | Length of each note (new) | Done |
 | Entering a chord by playing it on a MIDI keyboard | Planned |
-| Extended MIDI controller | Not ported; the 2018 code is in the branch `rikis-one` |
+| Extended MIDI controller | Not ported; the 2018 code is no longer published here |
 
 Two problems of LMMS itself were fixed along the way: a crash when an arpeggio with a single note is repeated twice in the direction "Up and down", and a slowdown with very many objects.
 
