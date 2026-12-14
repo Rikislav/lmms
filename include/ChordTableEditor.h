@@ -50,7 +50,7 @@ public:
 	//! Opens the window with the given chord selected
 	void showChord(int index);
 
-	QSize sizeHint() const override { return QSize(640, 460); }
+	QSize sizeHint() const override { return QSize(640, 500); }
 
 private slots:
 	void clearNotes();

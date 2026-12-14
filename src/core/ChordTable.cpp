@@ -163,6 +163,7 @@ ChordNote::ChordNote(Chord* parent) :
 	m_keyModel(0, -MaxKeyDistance, MaxKeyDistance, this, tr("Key")),
 	m_volumeModel(DefaultVolume, MinVolume, MaxVolume, 0.1f, this, tr("Volume")),
 	m_panningModel(PanningCenter, PanningLeft, PanningRight, 0.1f, this, tr("Panning")),
+	m_lengthModel(100.f, 1.f, 400.f, 1.f, this, tr("Length")),
 	m_activeModel(true, this, tr("Active")),
 	m_silencedModel(false, this, tr("Silenced")),
 	m_randomModel(false, this, tr("Random")),
@@ -178,6 +179,7 @@ void ChordNote::copyFrom(const ChordNote& other)
 	m_keyModel.setInitValue(other.m_keyModel.value());
 	m_volumeModel.setInitValue(other.m_volumeModel.value());
 	m_panningModel.setInitValue(other.m_panningModel.value());
+	m_lengthModel.setInitValue(other.m_lengthModel.value());
 	m_activeModel.setInitValue(other.m_activeModel.value());
 	m_silencedModel.setInitValue(other.m_silencedModel.value());
 	m_randomModel.setInitValue(other.m_randomModel.value());
@@ -192,6 +194,7 @@ void ChordNote::saveSettings(QDomDocument& doc, QDomElement& element)
 	m_keyModel.saveSettings(doc, element, "key");
 	m_volumeModel.saveSettings(doc, element, "vol");
 	m_panningModel.saveSettings(doc, element, "pan");
+	m_lengthModel.saveSettings(doc, element, "len");
 	m_activeModel.saveSettings(doc, element, "active");
 	m_silencedModel.saveSettings(doc, element, "silenced");
 	m_randomModel.saveSettings(doc, element, "rand");
@@ -206,6 +209,7 @@ void ChordNote::loadSettings(const QDomElement& element)
 	m_keyModel.loadSettings(element, "key");
 	m_volumeModel.loadSettings(element, "vol");
 	m_panningModel.loadSettings(element, "pan");
+	m_lengthModel.loadSettings(element, "len");
 	m_activeModel.loadSettings(element, "active");
 	m_silencedModel.loadSettings(element, "silenced");
 	m_randomModel.loadSettings(element, "rand");

@@ -97,6 +97,11 @@ private slots:
 		QCOMPARE(static_cast<int>(result.volume), 90);
 		QCOMPARE(static_cast<int>(result.panning), 10);
 
+		note->m_lengthModel.setValue(50);
+		QCOMPARE(note->lengthFactor(), 1.f);
+		note->m_bareModel.setValue(false);
+		QCOMPARE(note->lengthFactor(), 0.5f);
+
 		note->m_randomModel.setValue(true);
 		bool low = false;
 		bool high = false;
@@ -146,6 +151,7 @@ private slots:
 		table->addNote(index);
 		table->chord(index)->note(3)->m_keyModel.setValue(-12);
 		table->chord(index)->note(3)->m_panningModel.setValue(-40);
+		table->chord(index)->note(3)->m_lengthModel.setValue(150);
 
 		QTemporaryDir dir;
 		const QString fileName = dir.filePath("test.ctd");
@@ -157,6 +163,17 @@ private slots:
 		QCOMPARE(chord->getName(), QString("Mine"));
 		QCOMPARE(keys(chord), (std::vector{0, 4, 7, -12}));
 		QCOMPARE(chord->note(3)->m_panningModel.value(), -40.f);
+		QCOMPARE(chord->note(3)->m_lengthModel.value(), 150.f);
+
+		// Files from before the length was added
+		QDomDocument doc;
+		QDomElement element = doc.createElement("semitone");
+		element.setAttribute("key", 3);
+		Chord parent(nullptr, "Old");
+		ChordNote note(&parent);
+		note.loadSettings(element);
+		QCOMPARE(note.m_keyModel.value(), 3);
+		QCOMPARE(note.m_lengthModel.value(), 100.f);
 	}
 
 	//! An edited chord and its automation survive saving and loading the project.

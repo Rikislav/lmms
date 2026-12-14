@@ -131,7 +131,7 @@ ChordTableEditor::ChordTableEditor() :
 
 	SubWindow* subWin = getGUI()->mainWindow()->addWindowedWidget(this);
 	subWin->setAttribute(Qt::WA_DeleteOnClose, false);
-	setMinimumSize(480, 440);
+	setMinimumSize(480, 480);
 	subWin->hide();
 }
 
@@ -224,6 +224,8 @@ QWidget* ChordTableEditor::createNoteWidget(ChordNote* note, int index)
 	addKnob(tr("VOL"), tr("Volume, relative to the played note:"), "%", note->m_volumeModel);
 	addKnob(tr("PAN"), tr("Panning, added to that of the played note:"), "", note->m_panningModel);
 
+	addKnob(tr("LEN"), tr("Length. Stacked notes can only be shorter, arpeggio notes also longer:"), "%", note->m_lengthModel);
+
 	auto keySpin = new LcdSpinBox(3, frame, tr("Key"));
 	keySpin->setLabel(tr("KEY"));
 	keySpin->setToolTip(tr("Distance from the played note in semitones"));
@@ -251,7 +253,7 @@ QWidget* ChordTableEditor::createNoteWidget(ChordNote* note, int index)
 		LedCheckBox::LedColor::Red, note->m_silencedModel);
 	addLed(tr("Random"), tr("Key and panning are random, between minus and plus their value"),
 		LedCheckBox::LedColor::Yellow, note->m_randomModel);
-	addLed(tr("Bare"), tr("Only the key is used. Volume, panning and \"Silent\" are ignored."),
+	addLed(tr("Bare"), tr("Only the key is used. Volume, panning, length and \"Silent\" are ignored."),
 		LedCheckBox::LedColor::Yellow, note->m_bareModel);
 
 	// These buttons delete themselves by changing the table, so their clicks have to be queued
@@ -272,7 +274,7 @@ QWidget* ChordTableEditor::createNoteWidget(ChordNote* note, int index)
 
 	// Ask to save the project after changes made by the user, but not after those made by automation
 	for (AutomatableModel* model : std::initializer_list<AutomatableModel*>{&note->m_keyModel, &note->m_volumeModel,
-		&note->m_panningModel, &note->m_activeModel, &note->m_silencedModel, &note->m_randomModel, &note->m_bareModel})
+		&note->m_panningModel, &note->m_lengthModel, &note->m_activeModel, &note->m_silencedModel, &note->m_randomModel, &note->m_bareModel})
 	{
 		connect(model, &Model::dataChanged, frame, [model]
 		{

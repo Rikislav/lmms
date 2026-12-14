@@ -65,9 +65,13 @@ public:
 	//! The key may be outside of the valid range.
 	Result applyTo(int baseKey, volume_t baseVolume, panning_t basePanning) const;
 
+	//! Returns the length relative to that of the other notes, 1 is unchanged
+	float lengthFactor() const { return m_bareModel.value() ? 1.f : m_lengthModel.value() / 100.f; }
+
 	IntModel m_keyModel;         //!< distance from the base note in semitones
 	FloatModel m_volumeModel;    //!< percentage of the base note's volume
 	FloatModel m_panningModel;   //!< added to the base note's panning
+	FloatModel m_lengthModel;    //!< percentage of the normal length
 	BoolModel m_activeModel;     //!< if off, the note is left out, as if it was not in the chord
 	BoolModel m_silencedModel;   //!< if on, the note takes its place but is not heard
 	BoolModel m_randomModel;     //!< if on, key and panning are random, between minus and plus their value

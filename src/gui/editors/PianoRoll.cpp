@@ -1883,6 +1883,13 @@ void PianoRoll::mousePressEvent(QMouseEvent * me )
 						// if a chord is selected, create following notes in chord
 						// or arpeggio mode
 						const bool arpeggio = me->modifiers() & Qt::ShiftModifier;
+						// As when playing, notes of a stacked chord can only be shorter
+						const auto chordNoteLength = [&](int i) -> TimePos
+						{
+							const float factor = chord->note(i)->lengthFactor();
+							return std::max(1, qRound(note_len.getTicks() * (arpeggio ? factor : std::min(factor, 1.f))));
+						};
+						if (!chord->isEmpty()) { created_new_note->setLength(chordNoteLength(0)); }
 						for (int i = 1; i < chord->size(); i++)
 						{
 							const int chordKey = key_num + (*chord)[i];
@@ -1891,7 +1898,7 @@ void PianoRoll::mousePressEvent(QMouseEvent * me )
 							{
 								note_pos += note_len;
 							}
-							Note new_note(note_len, note_pos, chordKey);
+							Note new_note(chordNoteLength(i), note_pos, chordKey);
 							new_note.setSelected( true );
 							new_note.setPanning( m_lastNotePanning );
 							new_note.setVolume( m_lastNoteVolume );
@@ -1913,7 +1920,10 @@ void PianoRoll::mousePressEvent(QMouseEvent * me )
 				m_currentNote = current_note;
 				m_lastNotePanning = current_note->getPanning();
 				m_lastNoteVolume = current_note->getVolume();
-				m_lenOfNewNotes = current_note->length();
+				// The chord may have changed the length of a new note. Ignore that, so the next
+				// note gets the chosen length and the click below is not taken for a resize.
+				const TimePos currentLength = created_new_note ? newNoteLen() : current_note->length();
+				m_lenOfNewNotes = currentLength;
 
 				// remember which key and tick we started with
 				m_mouseDownKey = m_startKey;
@@ -1949,7 +1959,7 @@ void PianoRoll::mousePressEvent(QMouseEvent * me )
 
 				// clicked at the "tail" of the note?
 				if (x + m_currentPosition * m_ppb / TimePos::ticksPerBar() >
-						m_currentNote->endPos() * m_ppb / TimePos::ticksPerBar() - resizeGripWidth(*m_currentNote)
+						(m_currentNote->pos() + currentLength) * m_ppb / TimePos::ticksPerBar() - resizeGripWidth(*m_currentNote)
 					&& m_currentNote->length() > 0 )
 				{
 					m_midiClip->addJournalCheckPoint();

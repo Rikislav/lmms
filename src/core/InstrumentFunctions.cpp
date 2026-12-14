@@ -123,10 +123,18 @@ void InstrumentFunctionNoteStacking::processNote( NotePlayHandle * _n )
 				// create copy of base-note
 				Note note_copy(_n->length(), 0, subNote.key, subNote.volume, subNote.panning, _n->detuning());
 
+				// The note can only be shortened, as it is released together with the base note.
+				// While a key is held, its length is not known and the note keeps sounding.
+				auto frames = _n->frames();
+				if (const float factor = chordNote->lengthFactor(); factor < 1.f)
+				{
+					frames = std::max<f_cnt_t>(1, static_cast<f_cnt_t>(static_cast<double>(frames) * factor));
+				}
+
 				// create sub-note-play-handle, only note is
 				// different
 				Engine::audioEngine()->addPlayHandle(
-						NotePlayHandleManager::acquire( _n->instrumentTrack(), _n->offset(), _n->frames(), note_copy,
+						NotePlayHandleManager::acquire( _n->instrumentTrack(), _n->offset(), frames, note_copy,
 									_n, -1, NotePlayHandle::Origin::NoteStacking )
 						);
 			}
@@ -386,7 +394,7 @@ void InstrumentFunctionArpeggio::processNote( NotePlayHandle * _n )
 		Engine::audioEngine()->addPlayHandle(
 				NotePlayHandleManager::acquire( _n->instrumentTrack(),
 							frames_processed,
-							gated_frames,
+							std::max<f_cnt_t>(1, static_cast<f_cnt_t>(gated_frames * chordNote->lengthFactor())),
 							Note(TimePos(0), TimePos(0), subNote.key, subNote.volume,
 									subNote.panning, _n->detuning()),
 							_n, -1, NotePlayHandle::Origin::Arpeggio )
