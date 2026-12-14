@@ -139,7 +139,10 @@ void ProjectJournal::addJournalCheckPoint( JournallingObject *jo )
 jo_id_t ProjectJournal::allocID(JournallingObject* obj)
 {
 	jo_id_t id;
-	for (jo_id_t tid = fastRand(); m_joIDs.contains(id = tid % EO_ID_MSB | EO_ID_MSB); tid++) {}
+	// fastRand() only has 15 bits. Use the whole range of IDs, or searching a free one
+	// gets very slow with many objects.
+	const auto start = static_cast<jo_id_t>(fastRand() << 15 | fastRand());
+	for (jo_id_t tid = start; m_joIDs.contains(id = tid % EO_ID_MSB | EO_ID_MSB); tid++) {}
 	m_joIDs[id] = obj;
 	return id;
 }
