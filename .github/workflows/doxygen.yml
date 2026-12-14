@@ -11,6 +11,8 @@ permissions:
 jobs:
   linux-x86_64:
     name: linux-x86_64
+    # Forks usually have no GitHub Pages site to publish to
+    if: github.repository == 'LMMS/lmms'
     runs-on: ubuntu-latest
     env:
       MAKEFLAGS: -j2
