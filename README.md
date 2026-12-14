@@ -1,3 +1,105 @@
+# LMMS with an editable chord table
+
+This is an unofficial fork of [LMMS](https://lmms.io), the free music production software. LMMS has a fixed list of chords and scales. Here you can edit that list: change the chords, add your own, and give every note of a chord its own volume, panning and length. The arpeggiator, chord stacking and the piano roll all use your chords.
+
+![The chord table editor with a major chord](doc/chord-table.png)
+
+> **Status (December 2026):** working and usable, based on LMMS 1.3.0-alpha.2. Built and tested only on Windows 11. There is no download yet; you have to build it yourself. The official LMMS project is not involved, so please do not report problems of this fork there.
+
+## The idea
+
+Riki Sluga (Rikislav) started the fork in November 2016 as an "enhanced arpeggio". In LMMS an arpeggio steps through the notes of a chord, and all its notes sound alike. If each note can be louder, softer, moved left or right, silent or random, a chord becomes a small pattern, and the arpeggiator becomes a simple sequencer.
+
+It grew into two features:
+
+1. **An editable chord table**, saved inside the song, with an editor and 40 ready-made arpeggio patterns.
+2. **An extended MIDI controller**, meant to let notes, key pressure, program changes and pitch bend move a knob, not only MIDI control changes.
+
+Work stopped in September 2018. LMMS moved on by almost 1,700 commits, and the old code no longer fitted.
+
+## Where it stands now
+
+In December 2026 Riki Sluga, the author of the original fork, took the work up again and commissioned Claude, Anthropic's AI assistant, to do it. Claude wrote the new code and ran the tests; Riki decides what to build and tries it out. The chord table was rewritten for the current LMMS instead of merging the old branch.
+
+| Feature | State |
+|---|---|
+| Editable chord table, editor, 40 patterns | Done |
+| Switching single notes off ("Active"), unfinished in 2018 | Done |
+| Length of each note (new) | Done |
+| Entering a chord by playing it on a MIDI keyboard | Planned |
+| Extended MIDI controller | Not ported; the 2018 code is in the branch `rikis-one` |
+
+Two problems of LMMS itself were fixed along the way: a crash when an arpeggio with a single note is repeated twice in the direction "Up and down", and a slowdown with very many objects.
+
+## How to use it
+
+### Open the editor
+
+Choose **Edit > Chord table**. Or open an instrument, go to its chord and arpeggio tab, and click **Edit** next to a chord: the editor opens with that chord.
+
+### Make your own chord
+
+1. Click **New chord**, or select a similar one and click **Clone chord**.
+2. Type a name.
+3. Click **Add note** for each further note and set its **KEY**, the distance in semitones from the note you play. A major chord is 0, 4, 7. Values from -30 to 30 are possible.
+4. Select the chord in an instrument, under **STACKING** (all notes together) or **ARPEGGIO** (one after the other), and switch that section on.
+
+Changes can be heard at once, also while the song is playing.
+
+### Settings of each note
+
+| Setting | What it does |
+|---|---|
+| **VOL** | Volume in percent of the note you play |
+| **PAN** | Moves the note to the left or right, added to the panning of the note you play |
+| **LEN** | Length in percent. In an arpeggio, notes can be shorter or longer. Stacked notes can only be shorter, and not while you hold a key live |
+| **KEY** | Distance from the note you play, in semitones |
+| **Active** | If off, the note is left out, as if it was not in the chord |
+| **Silent** | The note keeps its place in the arpeggio but is not heard: a rest |
+| **Random** | Key and panning are random each time, between minus and plus the values set |
+| **Bare** | Only KEY is used (with Random, a random key); VOL, PAN, LEN and Silent are ignored |
+
+All of them can be automated, like other LMMS knobs.
+
+### Ideas to try
+
+- **Accents:** give the notes of an arpeggio different volumes.
+- **Stereo movement:** pan the notes alternately left and right.
+- **Rests:** clone a note and make the copy silent.
+- **Long and short notes:** set GATE to 100% and direction to "Up". Give a note a LEN of 200% and put a silent note after it.
+- **Ready-made patterns:** they follow the standard chords at the end of the list. Most are named after their notes, such as `0.7.3.5`.
+
+### In the piano roll
+
+Your chords are also in the chord list of the piano roll. Placing a chord uses its notes and their lengths; hold Shift to place them one after the other. Chords with seven or more notes are listed as scales.
+
+### Saving and sharing
+
+- The table is saved **inside each song**. A new song starts with the built-in chords.
+- **Save** writes the whole table to a `.ctd` file, and **Open** loads one. Opening replaces all chords of the song.
+- **Reset table** brings back the built-in chords.
+- Deleting a chord makes the instruments that use it play the first chord instead. Adding or deleting chords and notes can not be undone with Ctrl+Z.
+
+## Good to know
+
+- **Songs from official LMMS** open here and use the same chords as before.
+- **Songs saved here** can be opened in official LMMS, but edited and added chords will not play correctly there.
+- **Tables from the 2018 fork** can be loaded. PAN used to replace the panning of the played note and is now added to it, so such songs can sound slightly different.
+- **Instrument presets** remember which chord they use, but do not contain the chord itself.
+- It is based on an alpha version of LMMS. Keep copies of important songs.
+
+## Building
+
+Get the branch `chord-table` with its submodules and follow the LMMS guide, [Compiling LMMS](https://github.com/LMMS/lmms/wiki/Compiling). Nothing extra is needed for the chord table. It has been built with Visual Studio 2026 and Qt 6.8; other systems have not been tried.
+
+## License and credits
+
+GNU General Public License, version 2 or later, like LMMS; see [LICENSE.txt](LICENSE.txt). LMMS is made by the [LMMS developers](doc/AUTHORS). Original idea and fork: Riki Sluga.
+
+---
+
+*The original LMMS README follows.*
+
 <div align="center">
 	<h1>
 	<img src="https://raw.githubusercontent.com/LMMS/artwork/master/Icon%20%26%20Mimetypes/lmms-64x64.svg" alt="LMMS Logo"><br>LMMS
