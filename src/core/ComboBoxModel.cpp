@@ -44,6 +44,16 @@ void ComboBoxModel::replaceItem(std::size_t index, QString item, std::unique_ptr
 }
 
 
+void ComboBoxModel::setItems(const std::vector<QString>& items)
+{
+	assert(!items.empty());
+	m_items.clear();
+	for (const auto& item : items) { m_items.emplace_back(item, nullptr); }
+	setRange(0, m_items.size() - 1);
+	emit propertiesChanged();
+}
+
+
 void ComboBoxModel::clear()
 {
 	setRange( 0, 0 );

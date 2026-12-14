@@ -234,6 +234,9 @@ protected slots:
 
 	void updateSemiToneMarkerMenu();
 
+	void updateChords();
+	void renameChord(int index);
+
 	void changeNoteEditMode( int i );
 	void markSemiTone(SemiToneMarkerAction i, bool fromMenu = true);
 

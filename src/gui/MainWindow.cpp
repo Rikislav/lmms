@@ -50,6 +50,7 @@
 #include "ImportFilter.h"
 #include "InstrumentTrackView.h"
 #include "InstrumentTrackWindow.h"
+#include "ChordTableEditor.h"
 #include "MicrotunerConfig.h"
 #include "PatternEditor.h"
 #include "PianoRoll.h"
@@ -337,6 +338,8 @@ void MainWindow::finalize()
 	edit_menu->addSeparator();
 	edit_menu->addAction(embed::getIconPixmap("microtuner"), tr("Scales and keymaps"),
 		this, SLOT(toggleMicrotunerWin()));
+	edit_menu->addAction(embed::getIconPixmap("chord"), tr("Chord table"),
+		this, SLOT(toggleChordTableWin()));
 	edit_menu->addAction(embed::getIconPixmap("setup_general"), tr("Settings"),
 		this, SLOT(showSettingsDialog()));
 
@@ -1031,6 +1034,14 @@ void MainWindow::toggleMixerWin()
 void MainWindow::toggleMicrotunerWin()
 {
 	toggleWindow( getGUI()->getMicrotunerConfig() );
+}
+
+
+
+
+void MainWindow::toggleChordTableWin()
+{
+	toggleWindow(getGUI()->chordTableEditor());
 }
 
 

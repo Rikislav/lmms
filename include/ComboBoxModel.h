@@ -52,6 +52,9 @@ public:
 
 	void replaceItem(std::size_t index, QString item, std::unique_ptr<PixmapLoader> loader = nullptr);
 
+	//! Replaces all items. The value is kept as far as the new range allows.
+	void setItems(const std::vector<QString>& items);
+
 	void clear();
 
 	int findText( const QString& txt ) const;

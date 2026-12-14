@@ -25,12 +25,15 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPushButton>
 
 #include "InstrumentFunctions.h"
 #include "InstrumentFunctionViews.h"
+#include "ChordTableEditor.h"
 #include "ComboBox.h"
 #include "GroupBox.h"
 #include "FontHelper.h"
+#include "GuiApplication.h"
 #include "Knob.h"
 #include "TempoSyncKnob.h"
 
@@ -59,9 +62,18 @@ InstrumentFunctionNoteStackingView::InstrumentFunctionNoteStackingView( Instrume
 	auto chordLabel = new QLabel(tr("Chord:"));
 	chordLabel->setFont(adjustedToPixelSize(chordLabel->font(), DEFAULT_FONT_SIZE));
 
+	auto editButton = new QPushButton(tr("Edit"));
+	editButton->setFont(adjustedToPixelSize(editButton->font(), SMALL_FONT_SIZE));
+	editButton->setToolTip(tr("Open the selected chord in the chord table editor"));
+	connect(editButton, &QPushButton::clicked, this, [this] { getGUI()->chordTableEditor()->showChord(m_cc->m_chordsModel.value()); });
+
 	m_chordRangeKnob->setHintText( tr( "Chord range:" ), " " + tr( "octave(s)" ) );
 
-	mainLayout->addWidget( chordLabel, 0, 0 );
+	auto chordLabelLayout = new QHBoxLayout();
+	chordLabelLayout->addWidget(chordLabel);
+	chordLabelLayout->addStretch();
+	chordLabelLayout->addWidget(editButton);
+	mainLayout->addLayout(chordLabelLayout, 0, 0);
 	mainLayout->addWidget( m_chordsComboBox, 1, 0 );
 	mainLayout->addWidget( m_chordRangeKnob, 0, 1, 2, 1, Qt::AlignHCenter );
 }
@@ -128,13 +140,22 @@ InstrumentFunctionArpeggioView::InstrumentFunctionArpeggioView( InstrumentFuncti
 	auto arpChordLabel = new QLabel(tr("Chord:"));
 	arpChordLabel->setFont(adjustedToPixelSize(arpChordLabel->font(), DEFAULT_FONT_SIZE));
 
+	auto editButton = new QPushButton(tr("Edit"));
+	editButton->setFont(adjustedToPixelSize(editButton->font(), SMALL_FONT_SIZE));
+	editButton->setToolTip(tr("Open the selected chord in the chord table editor"));
+	connect(editButton, &QPushButton::clicked, this, [this] { getGUI()->chordTableEditor()->showChord(m_a->m_arpModel.value()); });
+
 	auto arpDirectionLabel = new QLabel(tr("Direction:"));
 	arpDirectionLabel->setFont(adjustedToPixelSize(arpDirectionLabel->font(), DEFAULT_FONT_SIZE));
 
 	auto arpModeLabel = new QLabel(tr("Mode:"));
 	arpModeLabel->setFont(adjustedToPixelSize(arpModeLabel->font(), DEFAULT_FONT_SIZE));
 
-	mainLayout->addWidget( arpChordLabel, 0, 0 );
+	auto chordLabelLayout = new QHBoxLayout();
+	chordLabelLayout->addWidget(arpChordLabel);
+	chordLabelLayout->addStretch();
+	chordLabelLayout->addWidget(editButton);
+	mainLayout->addLayout(chordLabelLayout, 0, 0);
 	mainLayout->addWidget( m_arpComboBox, 1, 0 );
 	mainLayout->addWidget( arpDirectionLabel, 3, 0 );
 	mainLayout->addWidget( m_arpDirectionComboBox, 4, 0 );

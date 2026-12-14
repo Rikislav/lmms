@@ -117,7 +117,8 @@ namespace
 		TypeDescStruct{ DataFile::Type::ClipboardData, "clipboard-data" },
 		TypeDescStruct{ DataFile::Type::JournalData, "journaldata" },
 		TypeDescStruct{ DataFile::Type::EffectSettings, "effectsettings" },
-		TypeDescStruct{ DataFile::Type::MidiClip, "midiclip" }
+		TypeDescStruct{ DataFile::Type::MidiClip, "midiclip" },
+		TypeDescStruct{ DataFile::Type::ChordTable, "chord-table" }
 	};
 }
 
@@ -225,6 +226,12 @@ bool DataFile::validate( QString extension )
 			return true;
 		}
 		break;
+	case Type::ChordTable:
+		if (extension == "ctd")
+		{
+			return true;
+		}
+		break;
 	case Type::Unknown:
 		if (! ( extension == "mmp" || extension == "mpt" || extension == "mmpz" ||
 				extension == "xpf" || extension == "xml" ||
@@ -288,6 +295,12 @@ QString DataFile::nameWithExtension( const QString & _fn ) const
 			if( extension != "xpf" )
 			{
 				return _fn + ".xpf";
+			}
+			break;
+		case Type::ChordTable:
+			if (extension != "ctd")
+			{
+				return _fn + ".ctd";
 			}
 			break;
 		default: ;

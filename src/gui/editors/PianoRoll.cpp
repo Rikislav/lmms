@@ -49,6 +49,7 @@
 
 #include "AutomationEditor.h"
 #include "ActionGroup.h"
+#include "ChordTable.h"
 #include "Clipboard.h"
 #include "ComboBox.h"
 #include "ConfigManager.h"
@@ -383,17 +384,9 @@ PianoRoll::PianoRoll() :
 	connect(&m_keyModel, &ComboBoxModel::dataChanged, this, &PianoRoll::keyChanged);
 
 	// Set up scale model
-	const InstrumentFunctionNoteStacking::ChordTable& chord_table =
-			InstrumentFunctionNoteStacking::ChordTable::getInstance();
-
-	m_scaleModel.addItem( tr("No scale") );
-	for (const InstrumentFunctionNoteStacking::Chord& chord : chord_table.chords())
-	{
-		if( chord.isScale() )
-		{
-			m_scaleModel.addItem( chord.getName() );
-		}
-	}
+	updateChords();
+	connect(Engine::chordTable(), &ChordTable::changed, this, &PianoRoll::updateChords);
+	connect(Engine::chordTable(), &ChordTable::chordRenamed, this, &PianoRoll::renameChord);
 
 	m_scaleModel.setValue( 0 );
 	// connect scale change to key change so it auto-highlights with scale as well
@@ -403,15 +396,6 @@ PianoRoll::PianoRoll() :
 						this, SLOT(updateSemiToneMarkerMenu()));
 
 	// Set up chord model
-	m_chordModel.addItem( tr("No chord") );
-	for (const InstrumentFunctionNoteStacking::Chord& chord : chord_table.chords())
-	{
-		if( ! chord.isScale() )
-		{
-			m_chordModel.addItem( chord.getName() );
-		}
-	}
-
 	m_chordModel.setValue( 0 );
 
 	// change can update m_semiToneMarkerMenu
@@ -454,6 +438,43 @@ PianoRoll::~PianoRoll()
 	ConfigManager::inst()->setValue("ui", "pianorollquantization", QString::number(m_quantizeModel.value()));
 	ConfigManager::inst()->setValue("ui", "pianorollnotelength", QString::number(m_noteLenModel.value()));
 	ConfigManager::inst()->setValue("ui", "pianorollsnap", QString::number(m_snapModel.value()));
+}
+
+
+void PianoRoll::updateChords()
+{
+	std::vector<QString> scales{tr("No scale")};
+	std::vector<QString> chords{tr("No chord")};
+	const auto table = Engine::chordTable();
+	for (int i = 0; i < table->size(); ++i)
+	{
+		const auto chord = table->chord(i);
+		(chord->isScale() ? scales : chords).push_back(chord->getName());
+	}
+
+	// Keep the selection by name, as positions may have changed
+	const auto update = [](ComboBoxModel& model, const std::vector<QString>& items)
+	{
+		const QString selected = model.currentText();
+		model.setItems(items);
+		model.setValue(std::max(0, model.findText(selected)));
+	};
+	update(m_scaleModel, scales);
+	update(m_chordModel, chords);
+}
+
+
+void PianoRoll::renameChord(int index)
+{
+	const auto table = Engine::chordTable();
+	const bool isScale = table->chord(index)->isScale();
+	// The first item is "No scale" or "No chord"
+	int item = 1;
+	for (int i = 0; i < index; ++i)
+	{
+		if (table->chord(i)->isScale() == isScale) { ++item; }
+	}
+	(isScale ? m_scaleModel : m_chordModel).replaceItem(item, table->chord(index)->getName());
 }
 
 
@@ -513,7 +534,7 @@ void PianoRoll::markSemiTone(SemiToneMarkerAction i, bool fromMenu)
 	const int key = fromMenu
 		? m_pianoKeySelected
 		: m_keyModel.value() - 1;
-	const InstrumentFunctionNoteStacking::Chord * chord = nullptr;
+	const Chord* chord = nullptr;
 
 	// if "No key" is selected, key is -1, unmark all semitones
 	// or if scale changed from toolbar to "No scale", unmark all semitones
@@ -563,17 +584,16 @@ void PianoRoll::markSemiTone(SemiToneMarkerAction i, bool fromMenu)
 			break;
 		}
 		case SemiToneMarkerAction::MarkCurrentScale:
-			chord = & InstrumentFunctionNoteStacking::ChordTable::getInstance()
-					.getScaleByName( m_scaleModel.currentText() );
+			chord = Engine::chordTable()->findByName(m_scaleModel.currentText(), true);
+			if (chord == nullptr) { break; }
 		case SemiToneMarkerAction::MarkCurrentChord:
 		{
 			if( ! chord )
 			{
-				chord = & InstrumentFunctionNoteStacking::ChordTable::getInstance()
-						.getChordByName( m_chordModel.currentText() );
+				chord = Engine::chordTable()->findByName(m_chordModel.currentText(), false);
 			}
 
-			if( chord->isEmpty() )
+			if (chord == nullptr || chord->isEmpty())
 			{
 				break;
 			}
@@ -582,16 +602,19 @@ void PianoRoll::markSemiTone(SemiToneMarkerAction i, bool fromMenu)
 				m_markedSemiTones.clear();
 			}
 
-			const int first = chord->isScale() ? 0 : key;
-			const int last = chord->isScale() ? NumKeys : key + chord->last();
-			const int cap = (chord->isScale() || chord->last() == 0) ? trackOctaveSize() : chord->last();
-
-			for( int i = first; i <= last; i++ )
+			const int octaveSize = trackOctaveSize();
+			for (int i = 0; i < chord->size(); ++i)
 			{
-			  if( chord->hasSemiTone( ( i + cap - ( key % cap ) ) % cap ) )
+				if (!chord->note(i)->m_activeModel.value()) { continue; }
+
+				const int noteKey = key + (*chord)[i];
+				if (chord->isScale())
 				{
-					m_markedSemiTones.push_back( i );
+					// Mark the note in all octaves
+					const int lowest = (noteKey % octaveSize + octaveSize) % octaveSize;
+					for (int k = lowest; k <= NumKeys; k += octaveSize) { m_markedSemiTones.push_back(k); }
 				}
+				else { m_markedSemiTones.push_back(noteKey); }
 			}
 			break;
 		}
@@ -1854,21 +1877,21 @@ void PianoRoll::mousePressEvent(QMouseEvent * me )
 					new_note.setVolume( m_lastNoteVolume );
 					created_new_note = m_midiClip->addNote( new_note );
 
-					const InstrumentFunctionNoteStacking::Chord & chord = InstrumentFunctionNoteStacking::ChordTable::getInstance()
-						.getChordByName( m_chordModel.currentText() );
-
-					if( ! chord.isEmpty() )
+					const auto chord = Engine::chordTable()->findByName(m_chordModel.currentText(), false);
+					if (chord != nullptr)
 					{
 						// if a chord is selected, create following notes in chord
 						// or arpeggio mode
 						const bool arpeggio = me->modifiers() & Qt::ShiftModifier;
-						for( int i = 1; i < chord.size(); i++ )
+						for (int i = 1; i < chord->size(); i++)
 						{
+							const int chordKey = key_num + (*chord)[i];
+							if (!chord->note(i)->m_activeModel.value() || chordKey < 0 || chordKey >= NumKeys) { continue; }
 							if( arpeggio )
 							{
 								note_pos += note_len;
 							}
-							Note new_note( note_len, note_pos, key_num + chord[i] );
+							Note new_note(note_len, note_pos, chordKey);
 							new_note.setSelected( true );
 							new_note.setPanning( m_lastNotePanning );
 							new_note.setVolume( m_lastNoteVolume );
@@ -2195,14 +2218,13 @@ void PianoRoll::playChordNotes(int key, int velocity)
 {
 	// if a chord is set, play the chords notes beside the base note.
 	Piano *pianoModel = m_midiClip->instrumentTrack()->pianoModel();
-	const InstrumentFunctionNoteStacking::Chord & chord =
-			InstrumentFunctionNoteStacking::ChordTable::getInstance().getChordByName(
-				m_chordModel.currentText());
-	if (!chord.isEmpty())
+	const auto chord = Engine::chordTable()->findByName(m_chordModel.currentText(), false);
+	if (chord != nullptr)
 	{
-		for (int i = 1; i < chord.size(); ++i)
+		for (int i = 1; i < chord->size(); ++i)
 		{
-			pianoModel->handleKeyPress(key + chord[i], velocity);
+			const int chordKey = key + (*chord)[i];
+			if (chord->note(i)->m_activeModel.value() && chordKey >= 0 && chordKey < NumKeys) { pianoModel->handleKeyPress(chordKey, velocity); }
 		}
 	}
 }
@@ -2211,14 +2233,13 @@ void PianoRoll::pauseChordNotes(int key)
 {
 	// if a chord was set, stop the chords notes beside the base note.
 	Piano *pianoModel = m_midiClip->instrumentTrack()->pianoModel();
-	const InstrumentFunctionNoteStacking::Chord & chord =
-			InstrumentFunctionNoteStacking::ChordTable::getInstance().getChordByName(
-				m_chordModel.currentText());
-	if (!chord.isEmpty())
+	const auto chord = Engine::chordTable()->findByName(m_chordModel.currentText(), false);
+	if (chord != nullptr)
 	{
-		for (int i = 1; i < chord.size(); ++i)
+		for (int i = 1; i < chord->size(); ++i)
 		{
-			pianoModel->handleKeyRelease(key + chord[i]);
+			const int chordKey = key + (*chord)[i];
+			if (chordKey >= 0 && chordKey < NumKeys) { pianoModel->handleKeyRelease(chordKey); }
 		}
 	}
 }
@@ -5045,15 +5066,11 @@ void PianoRoll::quantizeNotes(QuantizeAction mode)
 
 void PianoRoll::updateSemiToneMarkerMenu()
 {
-	const InstrumentFunctionNoteStacking::ChordTable& chord_table =
-			InstrumentFunctionNoteStacking::ChordTable::getInstance();
-	const InstrumentFunctionNoteStacking::Chord& scale =
-			chord_table.getScaleByName( m_scaleModel.currentText() );
-	const InstrumentFunctionNoteStacking::Chord& chord =
-			chord_table.getChordByName( m_chordModel.currentText() );
+	const auto scale = Engine::chordTable()->findByName(m_scaleModel.currentText(), true);
+	const auto chord = Engine::chordTable()->findByName(m_chordModel.currentText(), false);
 
-	emit semiToneMarkerMenuScaleSetEnabled( ! scale.isEmpty() );
-	emit semiToneMarkerMenuChordSetEnabled( ! chord.isEmpty() );
+	emit semiToneMarkerMenuScaleSetEnabled(scale != nullptr);
+	emit semiToneMarkerMenuChordSetEnabled(chord != nullptr && !chord->isEmpty());
 }
 
 

@@ -37,6 +37,7 @@ namespace lmms::gui
 {
 
 class AutomationEditorWindow;
+class ChordTableEditor;
 class ControllerRackView;
 class MixerView;
 class MainWindow;
@@ -69,6 +70,7 @@ public:
 	PianoRollWindow* pianoRoll() { return m_pianoRoll; }
 	ProjectNotes* getProjectNotes() { return m_projectNotes; }
 	MicrotunerConfig* getMicrotunerConfig() { return m_microtunerConfig; }
+	ChordTableEditor* chordTableEditor() { return m_chordTableEditor; }
 	AutomationEditorWindow* automationEditor() { return m_automationEditor; }
 	ControllerRackView* getControllerRackView() { return m_controllerRackView; }
 
@@ -93,6 +95,7 @@ private:
 	PianoRollWindow* m_pianoRoll;
 	ProjectNotes* m_projectNotes;
 	MicrotunerConfig* m_microtunerConfig;
+	ChordTableEditor* m_chordTableEditor;
 	ControllerRackView* m_controllerRackView;
 	QLabel* m_loadingProgressLabel;
 	QSocketNotifier* m_sigintNotifier;

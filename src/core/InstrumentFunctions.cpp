@@ -25,185 +25,36 @@
 
 #include "InstrumentFunctions.h"
 #include "AudioEngine.h"
+#include "ChordTable.h"
 #include "embed.h"
 #include "Engine.h"
 #include "InstrumentTrack.h"
 #include "lmms_math.h"
 #include "PresetPreviewPlayHandle.h"
 
-#include <vector>
+#include <QDomElement>
+
 #include <algorithm>
 
 namespace lmms
 {
 
-std::array<InstrumentFunctionNoteStacking::ChordTable::Init, InstrumentFunctionNoteStacking::NUM_CHORD_TABLES>
-	InstrumentFunctionNoteStacking::ChordTable::s_initTable =
-	std::array<InstrumentFunctionNoteStacking::ChordTable::Init, NUM_CHORD_TABLES>
-{{
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "octave" ), { 0, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Major" ), { 0, 4, 7, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Majb5" ), { 0, 4, 6, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "minor" ), { 0, 3, 7, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "minb5" ), { 0, 3, 6, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "sus2" ), { 0, 2, 7, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "sus4" ), { 0, 5, 7, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "aug" ), { 0, 4, 8, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "augsus4" ), { 0, 5, 8, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "tri" ), { 0, 3, 6, 9, -1 } },
-
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "6" ), { 0, 4, 7, 9, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "6sus4" ), { 0, 5, 7, 9, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "6add9" ), { 0, 4, 7, 9, 14, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m6" ), { 0, 3, 7, 9, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m6add9" ), { 0, 3, 7, 9, 14, -1 } },
-
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "7" ), { 0, 4, 7, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "7sus4" ), { 0, 5, 7, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "7#5" ), { 0, 4, 8, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "7b5" ), { 0, 4, 6, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "7#9" ), { 0, 4, 7, 10, 15, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "7b9" ), { 0, 4, 7, 10, 13, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "7#5#9" ), { 0, 4, 8, 10, 15, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "7#5b9" ), { 0, 4, 8, 10, 13, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "7b5b9" ), { 0, 4, 6, 10, 13, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "7add11" ), { 0, 4, 7, 10, 17, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "7add13" ), { 0, 4, 7, 10, 21, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "7#11" ), { 0, 4, 7, 10, 18, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Maj7" ), { 0, 4, 7, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Maj7b5" ), { 0, 4, 6, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Maj7#5" ), { 0, 4, 8, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Maj7#11" ), { 0, 4, 7, 11, 18, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Maj7add13" ), { 0, 4, 7, 11, 21, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m7" ), { 0, 3, 7, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m7b5" ), { 0, 3, 6, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m7b9" ), { 0, 3, 7, 10, 13, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m7add11" ), { 0, 3, 7, 10, 17, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m7add13" ), { 0, 3, 7, 10, 21, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m-Maj7" ), { 0, 3, 7, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m-Maj7add11" ), { 0, 3, 7, 11, 17, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m-Maj7add13" ), { 0, 3, 7, 11, 21, -1 } },
-
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "9" ), { 0, 4, 7, 10, 14, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "9sus4" ), { 0, 5, 7, 10, 14, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "add9" ), { 0, 4, 7, 14, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "9#5" ), { 0, 4, 8, 10, 14, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "9b5" ), { 0, 4, 6, 10, 14, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "9#11" ), { 0, 4, 7, 10, 14, 18, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "9b13" ), { 0, 4, 7, 10, 14, 20, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Maj9" ), { 0, 4, 7, 11, 14, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Maj9sus4" ), { 0, 5, 7, 11, 15, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Maj9#5" ), { 0, 4, 8, 11, 14, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Maj9#11" ), { 0, 4, 7, 11, 14, 18, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m9" ), { 0, 3, 7, 10, 14, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "madd9" ), { 0, 3, 7, 14, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m9b5" ), { 0, 3, 6, 10, 14, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m9-Maj7" ), { 0, 3, 7, 11, 14, -1 } },
-
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "11" ), { 0, 4, 7, 10, 14, 17, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "11b9" ), { 0, 4, 7, 10, 13, 17, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Maj11" ), { 0, 4, 7, 11, 14, 17, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m11" ), { 0, 3, 7, 10, 14, 17, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m-Maj11" ), { 0, 3, 7, 11, 14, 17, -1 } },
-
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "13" ), { 0, 4, 7, 10, 14, 21, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "13#9" ), { 0, 4, 7, 10, 15, 21, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "13b9" ), { 0, 4, 7, 10, 13, 21, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "13b5b9" ), { 0, 4, 6, 10, 13, 21, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Maj13" ), { 0, 4, 7, 11, 14, 21, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m13" ), { 0, 3, 7, 10, 14, 21, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "m-Maj13" ), { 0, 3, 7, 11, 14, 21, -1 } },
-
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Major" ), { 0, 2, 4, 5, 7, 9, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Harmonic minor" ), { 0, 2, 3, 5, 7, 8, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Melodic minor" ), { 0, 2, 3, 5, 7, 9, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Whole tone" ), { 0, 2, 4, 6, 8, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Diminished" ), { 0, 2, 3, 5, 6, 8, 9, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Major pentatonic" ), { 0, 2, 4, 7, 9, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Minor pentatonic" ), { 0, 3, 5, 7, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Jap in sen" ), { 0, 1, 5, 7, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Major bebop" ), { 0, 2, 4, 5, 7, 8, 9, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Dominant bebop" ), { 0, 2, 4, 5, 7, 9, 10, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Blues" ), { 0, 3, 5, 6, 7, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Arabic" ), { 0, 1, 4, 5, 7, 8, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Enigmatic" ), { 0, 1, 4, 6, 8, 10, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Neopolitan" ), { 0, 1, 3, 5, 7, 9, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Neopolitan minor" ), { 0, 1, 3, 5, 7, 8, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Hungarian minor" ), { 0, 2, 3, 6, 7, 8, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Dorian" ), { 0, 2, 3, 5, 7, 9, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Phrygian" ), { 0, 1, 3, 5, 7, 8, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Lydian" ), { 0, 2, 4, 6, 7, 9, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Mixolydian" ), { 0, 2, 4, 5, 7, 9, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Aeolian" ), { 0, 2, 3, 5, 7, 8, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Locrian" ), { 0, 1, 3, 5, 6, 8, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Minor" ), { 0, 2, 3, 5, 7, 8, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Chromatic" ), { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Half-Whole Diminished" ), { 0, 1, 3, 4, 6, 7, 9, 10, -1 } },
-
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "5" ), { 0, 7, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Phrygian dominant" ), { 0, 1, 4, 5, 7, 8, 10, -1 } },
-	{ QT_TRANSLATE_NOOP( "InstrumentFunctionNoteStacking", "Persian" ), { 0, 1, 4, 5, 6, 8, 11, -1 } }
-}};
-
-
-
-
-InstrumentFunctionNoteStacking::Chord::Chord( const char * n, const ChordSemiTones & semi_tones ) :
-	m_name( InstrumentFunctionNoteStacking::tr( n ) )
+namespace
 {
-	for( m_size = 0; m_size < MAX_CHORD_POLYPHONY; m_size++ )
-	{
-		if( semi_tones[m_size] == -1 )
-		{
-			break;
-		}
 
-		m_semiTones[m_size] = semi_tones[m_size];
-	}
+// The chord's name is saved next to its number, so it is also found in a table with a different order
+void saveChordName(QDomElement& element, const QString& attribute, const ComboBoxModel& model)
+{
+	element.setAttribute(attribute, model.currentText());
 }
 
-
-
-
-bool InstrumentFunctionNoteStacking::Chord::hasSemiTone( int8_t semi_tone ) const
+void loadChordName(const QDomElement& element, const QString& attribute, ComboBoxModel& model)
 {
-	for( int i = 0; i < size(); ++i )
-	{
-		if( semi_tone == m_semiTones[i] )
-		{
-			return true;
-		}
-	}
-	return false;
+	if (!element.hasAttribute(attribute)) { return; }
+	model.setValue(Engine::chordTable()->resolveIndex(model.value(), element.attribute(attribute)));
 }
 
-
-
-
-InstrumentFunctionNoteStacking::ChordTable::ChordTable()
-{
-	for (const auto& chord : s_initTable)
-	{
-		m_chords.emplace_back(chord.m_name, chord.m_semiTones);
-	}
-}
-
-
-
-
-const InstrumentFunctionNoteStacking::Chord & InstrumentFunctionNoteStacking::ChordTable::getByName( const QString & name, bool is_scale ) const
-{
-	for (const auto& chord : m_chords)
-	{
-		if (chord.getName() == name && is_scale == chord.isScale())
-		{
-			return chord;
-		}
-	}
-
-	static Chord empty;
-	return empty;
-}
+} // namespace
 
 
 
@@ -214,12 +65,20 @@ InstrumentFunctionNoteStacking::InstrumentFunctionNoteStacking( Model * _parent 
 	m_chordsModel( this, tr( "Chord type" ) ),
 	m_chordRangeModel( 1.0f, 1.0f, 9.0f, 1.0f, this, tr( "Chord range" ) )
 {
-	const ChordTable & chord_table = ChordTable::getInstance();
-
-	for (const auto& chord : chord_table.chords())
+	updateChords();
+	connect(Engine::chordTable(), &ChordTable::changed, this, &InstrumentFunctionNoteStacking::updateChords);
+	connect(Engine::chordTable(), &ChordTable::chordRenamed, this, [this](int index)
 	{
-		m_chordsModel.addItem(chord.getName());
-	}
+		m_chordsModel.replaceItem(index, Engine::chordTable()->chord(index)->getName());
+	});
+}
+
+
+
+
+void InstrumentFunctionNoteStacking::updateChords(int removedChord)
+{
+	Engine::chordTable()->updateComboModel(m_chordsModel, removedChord);
 }
 
 
@@ -231,7 +90,6 @@ InstrumentFunctionNoteStacking::InstrumentFunctionNoteStacking( Model * _parent 
 void InstrumentFunctionNoteStacking::processNote( NotePlayHandle * _n )
 {
 	const int base_note_key = _n->key();
-	const ChordTable & chord_table = ChordTable::getInstance();
 	// we add chord-subnotes to note if either note is a base-note and
 	// arpeggio is not used or note is part of an arpeggio
 	// at the same time we only add sub-notes if nothing of the note was
@@ -242,25 +100,28 @@ void InstrumentFunctionNoteStacking::processNote( NotePlayHandle * _n )
 			m_chordsEnabledModel.value() == true && ! _n->isReleased() )
 	{
 		// then insert sub-notes for chord
-		const int selected_chord = m_chordsModel.value();
+		const auto chord = Engine::chordTable()->chord(m_chordsModel.value());
+		if (chord == nullptr) { return; }
 
 		for( int octave_cnt = 0; octave_cnt < m_chordRangeModel.value(); ++octave_cnt )
 		{
 			const int sub_note_key_base = base_note_key + octave_cnt * KeysPerOctave;
 
 			// process all notes in the chord
-			for( int i = 0; i < chord_table.chords()[selected_chord].size(); ++i )
+			for (int i = 0; i < chord->size(); ++i)
 			{
+				const auto chordNote = chord->note(i);
+				if (!chordNote->m_activeModel.value()) { continue; }
+
 				// add interval to sub-note-key
-				const int sub_note_key = sub_note_key_base + (int) chord_table.chords()[selected_chord][i];
-				// maybe we're out of range -> let's get outta
-				// here!
-				if( sub_note_key > NumKeys )
+				const auto subNote = chordNote->applyTo(sub_note_key_base, _n->getVolume(), _n->getPanning());
+				// The chord's notes can be in any order, so others may still be in range
+				if (subNote.key < 0 || subNote.key >= NumKeys)
 				{
-					break;
+					continue;
 				}
 				// create copy of base-note
-				Note note_copy( _n->length(), 0, sub_note_key, _n->getVolume(), _n->getPanning(), _n->detuning() );
+				Note note_copy(_n->length(), 0, subNote.key, subNote.volume, subNote.panning, _n->detuning());
 
 				// create sub-note-play-handle, only note is
 				// different
@@ -280,6 +141,7 @@ void InstrumentFunctionNoteStacking::saveSettings( QDomDocument & _doc, QDomElem
 {
 	m_chordsEnabledModel.saveSettings( _doc, _this, "chord-enabled" );
 	m_chordsModel.saveSettings( _doc, _this, "chord" );
+	saveChordName(_this, "chord-name", m_chordsModel);
 	m_chordRangeModel.saveSettings( _doc, _this, "chordrange" );
 }
 
@@ -290,6 +152,7 @@ void InstrumentFunctionNoteStacking::loadSettings( const QDomElement & _this )
 {
 	m_chordsEnabledModel.loadSettings( _this, "chord-enabled" );
 	m_chordsModel.loadSettings( _this, "chord" );
+	loadChordName(_this, "chord-name", m_chordsModel);
 	m_chordRangeModel.loadSettings( _this, "chordrange" );
 }
 
@@ -313,11 +176,12 @@ InstrumentFunctionArpeggio::InstrumentFunctionArpeggio( Model * _parent ) :
 	m_arpDirectionModel( this, tr( "Arpeggio direction" ) ),
 	m_arpModeModel( this, tr( "Arpeggio mode" ) )
 {
-	const InstrumentFunctionNoteStacking::ChordTable & chord_table = InstrumentFunctionNoteStacking::ChordTable::getInstance();
-	for (auto& chord : chord_table.chords())
+	updateChords();
+	connect(Engine::chordTable(), &ChordTable::changed, this, &InstrumentFunctionArpeggio::updateChords);
+	connect(Engine::chordTable(), &ChordTable::chordRenamed, this, [this](int index)
 	{
-		m_arpModel.addItem(chord.getName());
-	}
+		m_arpModel.replaceItem(index, Engine::chordTable()->chord(index)->getName());
+	});
 
 	m_arpDirectionModel.addItem( tr( "Up" ), std::make_unique<PixmapLoader>( "arp_up" ) );
 	m_arpDirectionModel.addItem( tr( "Down" ), std::make_unique<PixmapLoader>( "arp_down" ) );
@@ -336,6 +200,14 @@ InstrumentFunctionArpeggio::InstrumentFunctionArpeggio( Model * _parent ) :
 
 
 
+void InstrumentFunctionArpeggio::updateChords(int removedChord)
+{
+	Engine::chordTable()->updateComboModel(m_arpModel, removedChord);
+}
+
+
+
+
 void InstrumentFunctionArpeggio::processNote( NotePlayHandle * _n )
 {
 	const int base_note_key = _n->key();
@@ -350,7 +222,7 @@ void InstrumentFunctionArpeggio::processNote( NotePlayHandle * _n )
 	// Set master note if not playing arp note or it will play as an ordinary note
 	_n->setMasterNote();
 
-	const int selected_arp = m_arpModel.value();
+	const auto chord = Engine::chordTable()->chord(m_arpModel.value());
 	const auto arpMode = static_cast<ArpMode>(m_arpModeModel.value());
 
 	ConstNotePlayHandleList cnphv = NotePlayHandle::nphsOfInstrumentTrack(_n->instrumentTrack());
@@ -371,8 +243,9 @@ void InstrumentFunctionArpeggio::processNote( NotePlayHandle * _n )
 	// currently playing notes if sort mode is enabled
 	if (arpMode == ArpMode::Sort && _n != cnphv.first()) { return; }
 
-	const InstrumentFunctionNoteStacking::ChordTable & chord_table = InstrumentFunctionNoteStacking::ChordTable::getInstance();
-	const int cur_chord_size = chord_table.chords()[selected_arp].size();
+	const int cur_chord_size = chord != nullptr ? chord->activeSize() : 0;
+	// Nothing to play if the chord has no notes or all are switched off
+	if (cur_chord_size == 0) { return; }
 	const int total_chord_size = cur_chord_size * cnphv.size();
 	// how many notes are in a single chord (multiplied by range)
 	const int singleNoteRange = static_cast<int>(cur_chord_size * m_arpRangeModel.value() * m_arpRepeatsModel.value());
@@ -443,7 +316,9 @@ void InstrumentFunctionArpeggio::processNote( NotePlayHandle * _n )
 			// once down -> makes 2 * range possible notes...
 			// because we don't play the lower and upper notes
 			// twice, we have to subtract 2
-			cur_arp_idx = (cur_frame / arp_frames) % (range * 2 - (2 * static_cast<int>(m_arpRepeatsModel.value())));
+			// (with a single repeated note nothing is left, so avoid a division by zero)
+			const int period = range * 2 - 2 * static_cast<int>(m_arpRepeatsModel.value());
+			cur_arp_idx = period > 0 ? (cur_frame / arp_frames) % period : 0;
 			// if greater than range, we have to play down...
 			// looks like the code for arp_dir==DOWN... :)
 			if (cur_arp_idx >= range)
@@ -474,11 +349,12 @@ void InstrumentFunctionArpeggio::processNote( NotePlayHandle * _n )
 		}
 
 		// now calculate final key for our arp-note
-		int sub_note_key = 0;
+		int sub_note_base_key = 0;
+		int chordIndex = 0;
 		if (arpMode != ArpMode::Sort)
 		{
-			sub_note_key = base_note_key + (cur_arp_idx / cur_chord_size) *
-							KeysPerOctave + chord_table.chords()[selected_arp][cur_arp_idx % cur_chord_size];
+			sub_note_base_key = base_note_key + (cur_arp_idx / cur_chord_size) * KeysPerOctave;
+			chordIndex = cur_arp_idx % cur_chord_size;
 		}
 		else
 		{
@@ -486,15 +362,18 @@ void InstrumentFunctionArpeggio::processNote( NotePlayHandle * _n )
 			const int octave = octaveDiv.quot;
 			const auto arpDiv = std::div(octaveDiv.rem, static_cast<int>(cnphv.size()));
 			const int arpIndex = arpDiv.rem;
-			const int chordIndex = arpDiv.quot;
-			sub_note_key = cnphv[arpIndex]->key()
-				+ chord_table.chords()[selected_arp][chordIndex]
-				+ octave * KeysPerOctave;
+			chordIndex = arpDiv.quot;
+			sub_note_base_key = cnphv[arpIndex]->key() + octave * KeysPerOctave;
 		}
 
+		// Can only be missing if a note was switched off since the notes were counted
+		const auto chordNote = chord->activeNote(chordIndex);
+		if (chordNote == nullptr) { continue; }
+		const auto subNote = chordNote->applyTo(sub_note_base_key, _n->getVolume(), _n->getPanning());
+
 		// range-checking
-		if( sub_note_key >= NumKeys ||
-			sub_note_key < 0 ||
+		if (subNote.key >= NumKeys ||
+			subNote.key < 0 ||
 			Engine::audioEngine()->criticalXRuns() )
 		{
 			continue;
@@ -508,8 +387,8 @@ void InstrumentFunctionArpeggio::processNote( NotePlayHandle * _n )
 				NotePlayHandleManager::acquire( _n->instrumentTrack(),
 							frames_processed,
 							gated_frames,
-							Note( TimePos( 0 ), TimePos( 0 ), sub_note_key, _n->getVolume(),
-									_n->getPanning(), _n->detuning() ),
+							Note(TimePos(0), TimePos(0), subNote.key, subNote.volume,
+									subNote.panning, _n->detuning()),
 							_n, -1, NotePlayHandle::Origin::Arpeggio )
 				);
 
@@ -526,6 +405,7 @@ void InstrumentFunctionArpeggio::saveSettings( QDomDocument & _doc, QDomElement 
 {
 	m_arpEnabledModel.saveSettings( _doc, _this, "arp-enabled" );
 	m_arpModel.saveSettings( _doc, _this, "arp" );
+	saveChordName(_this, "arp-name", m_arpModel);
 	m_arpRangeModel.saveSettings( _doc, _this, "arprange" );
 	m_arpRepeatsModel.saveSettings( _doc, _this, "arprepeats" );
 	m_arpCycleModel.saveSettings( _doc, _this, "arpcycle" );
@@ -544,6 +424,7 @@ void InstrumentFunctionArpeggio::loadSettings( const QDomElement & _this )
 {
 	m_arpEnabledModel.loadSettings( _this, "arp-enabled" );
 	m_arpModel.loadSettings( _this, "arp" );
+	loadChordName(_this, "arp-name", m_arpModel);
 	m_arpRangeModel.loadSettings( _this, "arprange" );
 	m_arpRepeatsModel.loadSettings( _this, "arprepeats" );
 	m_arpCycleModel.loadSettings( _this, "arpcycle" );

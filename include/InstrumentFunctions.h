@@ -25,8 +25,6 @@
 #ifndef LMMS_INSTRUMENT_FUNCTIONS_H
 #define LMMS_INSTRUMENT_FUNCTIONS_H
 
-#include <array>
-
 #include "AutomatableModel.h"
 #include "ComboBoxModel.h"
 #include "JournallingObject.h"
@@ -52,13 +50,6 @@ class InstrumentFunctionNoteStacking : public Model, public JournallingObject
 	Q_OBJECT
 
 public:
-	static const int MAX_CHORD_POLYPHONY = 13;
-	static const int NUM_CHORD_TABLES = 95;
-
-private:
-	using ChordSemiTones = std::array<int8_t, MAX_CHORD_POLYPHONY>;
-
-public:
 	InstrumentFunctionNoteStacking( Model * _parent );
 	~InstrumentFunctionNoteStacking() override = default;
 
@@ -74,91 +65,8 @@ public:
 	}
 
 
-	struct Chord
-	{
-	private:
-		QString m_name;
-		ChordSemiTones m_semiTones;
-		int m_size;
-
-	public:
-		Chord() : m_size( 0 ) {}
-
-		Chord( const char * n, const ChordSemiTones & semi_tones );
-
-		int size() const
-		{
-			return m_size;
-		}
-
-		bool isScale() const
-		{
-			return size() > 6;
-		}
-
-		bool isEmpty() const
-		{
-			return size() == 0;
-		}
-
-		bool hasSemiTone( int8_t semiTone ) const;
-
-		int8_t last() const
-		{
-			return m_semiTones[size() - 1];
-		}
-
-		const QString & getName() const
-		{
-			return m_name;
-		}
-
-		int8_t operator [] ( int n ) const
-		{
-			return m_semiTones[n];
-		}
-	};
-
-
-	struct ChordTable
-	{
-	private:
-		ChordTable();
-
-		struct Init
-		{
-			const char * m_name;
-			ChordSemiTones m_semiTones;
-		};
-
-		static std::array<Init, NUM_CHORD_TABLES> s_initTable;
-		std::vector<Chord> m_chords;
-
-	public:
-		static const ChordTable & getInstance()
-		{
-			static ChordTable inst;
-			return inst;
-		}
-
-		const Chord & getByName( const QString & name, bool is_scale = false ) const;
-
-		const Chord & getScaleByName( const QString & name ) const
-		{
-			return getByName( name, true );
-		}
-
-		const Chord & getChordByName( const QString & name ) const
-		{
-			return getByName( name, false );
-		}
-
-		const std::vector<Chord>& chords() const
-		{
-			return m_chords;
-		}
-	};
-
+private slots:
+	void updateChords(int removedChord = -1);
 
 private:
 	BoolModel m_chordsEnabledModel;
@@ -200,6 +108,9 @@ public:
 		return "arpeggiator";
 	}
 
+
+private slots:
+	void updateChords(int removedChord = -1);
 
 private:
 	enum class ArpMode

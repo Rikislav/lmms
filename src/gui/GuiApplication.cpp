@@ -30,6 +30,7 @@
 #include "LmmsPalette.h"
 
 #include "AutomationEditor.h"
+#include "ChordTableEditor.h"
 #include "ConfigManager.h"
 #include "ControllerRackView.h"
 #include "MixerView.h"
@@ -180,6 +181,10 @@ GuiApplication::GuiApplication()
 	m_microtunerConfig = new MicrotunerConfig;
 	connect(m_microtunerConfig, SIGNAL(destroyed(QObject*)), this, SLOT(childDestroyed(QObject*)));
 
+	displayInitProgress(tr("Preparing chord table editor"));
+	m_chordTableEditor = new ChordTableEditor;
+	connect(m_chordTableEditor, SIGNAL(destroyed(QObject*)), this, SLOT(childDestroyed(QObject*)));
+
 	displayInitProgress(tr("Preparing pattern editor"));
 	m_patternEditor = new PatternEditorWindow(Engine::patternStore());
 	connect(m_patternEditor, SIGNAL(destroyed(QObject*)), this, SLOT(childDestroyed(QObject*)));
@@ -249,6 +254,10 @@ void GuiApplication::childDestroyed(QObject *obj)
 	else if (obj == m_microtunerConfig)
 	{
 		m_microtunerConfig = nullptr;
+	}
+	else if (obj == m_chordTableEditor)
+	{
+		m_chordTableEditor = nullptr;
 	}
 	else if (obj == m_controllerRackView)
 	{

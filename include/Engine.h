@@ -37,6 +37,7 @@ namespace lmms
 
 class AudioEngine;
 class Mixer;
+class ChordTable;
 class PatternStore;
 class ProjectJournal;
 class Song;
@@ -74,6 +75,11 @@ public:
 	static PatternStore * patternStore()
 	{
 		return s_patternStore;
+	}
+
+	static ChordTable* chordTable()
+	{
+		return s_chordTable;
 	}
 
 	static ProjectJournal * projectJournal()
@@ -135,6 +141,7 @@ private:
 	static AudioEngine *s_audioEngine;
 	static Mixer * s_mixer;
 	static Song * s_song;
+	static ChordTable* s_chordTable;
 	static PatternStore * s_patternStore;
 	static ProjectJournal * s_projectJournal;
 

@@ -56,7 +56,8 @@ public:
 		ClipboardData,
 		JournalData,
 		EffectSettings,
-		MidiClip
+		MidiClip,
+		ChordTable
 	} ;
 
 	DataFile( const QString& fileName );

@@ -34,6 +34,7 @@
 
 #include "AutomationTrack.h"
 #include "AutomationEditor.h"
+#include "ChordTable.h"
 #include "ConfigManager.h"
 #include "ControllerRackView.h"
 #include "ControllerConnection.h"
@@ -884,6 +885,9 @@ void Song::clearProject()
 
 	Engine::mixer()->clear();
 
+	// Do not keep the chords of the previous project
+	Engine::chordTable()->reset();
+
 	if( getGUI() != nullptr && getGUI()->automationEditor() )
 	{
 		getGUI()->automationEditor()->setCurrentClip( nullptr );
@@ -1091,6 +1095,13 @@ void Song::loadProject( const QString & fileName )
 		}
 	}
 
+	// Load the chord table before the tracks, as these select chords from it
+	node = dataFile.content().firstChildElement(Engine::chordTable()->nodeName());
+	if (!node.isNull())
+	{
+		Engine::chordTable()->restoreState(node.toElement());
+	}
+
 	node = dataFile.content().firstChild();
 
 	QDomNodeList tclist=dataFile.content().elementsByTagName("trackcontainer");
@@ -1227,6 +1238,7 @@ bool Song::saveProjectFile(const QString & filename, bool withResources)
 	saveState( dataFile, dataFile.content() );
 
 	Engine::mixer()->saveState( dataFile, dataFile.content() );
+	Engine::chordTable()->saveState(dataFile, dataFile.content());
 	if( getGUI() != nullptr )
 	{
 		getGUI()->getControllerRackView()->saveState( dataFile, dataFile.content() );

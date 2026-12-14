@@ -25,6 +25,7 @@
 
 #include "Engine.h"
 #include "AudioEngine.h"
+#include "ChordTable.h"
 #include "ConfigManager.h"
 #include "Mixer.h"
 #include "Ladspa2LMMS.h"
@@ -45,6 +46,7 @@ AudioEngine* Engine::s_audioEngine = nullptr;
 Mixer * Engine::s_mixer = nullptr;
 PatternStore * Engine::s_patternStore = nullptr;
 Song * Engine::s_song = nullptr;
+ChordTable* Engine::s_chordTable = nullptr;
 ProjectJournal * Engine::s_projectJournal = nullptr;
 #ifdef LMMS_HAVE_LV2
 Lv2Manager * Engine::s_lv2Manager = nullptr;
@@ -69,6 +71,7 @@ void Engine::init( bool renderOnly )
 	s_projectJournal = new ProjectJournal;
 	s_audioEngine = new AudioEngine( renderOnly );
 	s_song = new Song;
+	s_chordTable = new ChordTable;
 	s_mixer = new Mixer;
 	s_patternStore = new PatternStore;
 
@@ -104,6 +107,7 @@ void Engine::destroy()
 	deleteHelper( &s_patternStore );
 
 	deleteHelper( &s_mixer );
+	deleteHelper(&s_chordTable);
 	deleteHelper( &s_audioEngine );
 
 #ifdef LMMS_HAVE_LV2
