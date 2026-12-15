@@ -200,7 +200,7 @@ ChordTableEditor::ChordTableEditor() :
 	topLayout->addWidget(m_previewLabel, 2, 0, 1, 2);
 	m_learnStatus = new QLabel();
 	m_learnStatus->setWordWrap(true);
-	m_learnStatus->setToolTip(tr("Messages of \"Learn from MIDI\" and \"Play\""));
+	m_learnStatus->setToolTip(tr("Messages of the editor: what was learned, added, renamed or put back"));
 	topLayout->addWidget(m_learnStatus, 3, 0, 1, 5);
 
 	auto scrollArea = new QScrollArea();

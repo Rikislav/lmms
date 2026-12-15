@@ -38,7 +38,7 @@ Two problems of LMMS itself were fixed along the way: a crash when an arpeggio w
 
 Choose **Edit > Chord table**. Or open an instrument, go to its chord and arpeggio tab, and click **Edit** next to a chord: the editor opens with that chord.
 
-Point at any button or knob in the editor to see a short explanation of what it does. The window grows by itself to show all the settings of the notes.
+Point at any button or knob in the editor to see a short explanation of what it does. The window grows by itself to show all the settings of the notes, as far as the LMMS window allows; with many notes it scrolls sideways.
 
 ### Make your own chord
 
@@ -60,7 +60,7 @@ Changes can be heard at once, also while the song is playing.
    - the lowest C you played, or that lies between the keys you played: C-E-G gives 0, 4, 7; G-B-D (with C between B and D) gives -5, -1, 2;
    - if there is none, the C below the keys: E-G-B gives 4, 7, 11.
 
-The status line below the buttons shows the keys played and the result. The notes get default settings, and the automation of the old notes is lost. **Undo learn** brings the chord back as it was, until the chords are changed in another way. Keys more than 30 semitones above that C are left out, and the status line says so. Click **Learn from MIDI** again to stop without changes.
+The status line below the buttons shows the keys played and the result. The notes get default settings, and the automation of the old notes is lost. **Undo learn** brings the chord back as it was, until the chords are changed in another way. Keys more than 30 semitones above that C are left out, and the status line says so. Click **Learn from MIDI** again to stop without changes. To keep the chord you started from, type a new name and press Enter: the learned chord is added as a new one (see "Keeping the original" above).
 
 If no keyboard is found, connect it and choose the MIDI interface in **Edit > Settings > MIDI**, then restart LMMS: it looks for keyboards when it starts.
 
