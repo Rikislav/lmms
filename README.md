@@ -56,9 +56,11 @@ Changes can be heard at once, also while the song is playing.
 1. Select the chord to replace, or make a new one.
 2. Click **Learn from MIDI**.
 3. Play the chord on your keyboard, all keys together or one after the other.
-4. When you let go of all keys, the chord is entered: the lowest key becomes 0 and the others their distance from it. C, E and G give 0, 4, 7.
+4. When you let go of all keys, the chord is entered with only the keys you played, each as its distance in semitones from a C:
+   - the lowest C you played, or that lies between the keys you played: C-E-G gives 0, 4, 7; G-B-D (with C between B and D) gives -5, -1, 2;
+   - if there is none, the C below the keys: E-G-B gives 4, 7, 11.
 
-The status line below the buttons shows the keys played and the result. The notes get default settings, and the automation of the old notes is lost. **Undo learn** brings the chord back as it was, until the chords are changed in another way. Keys more than 30 semitones above the lowest are left out, and the status line says so. Click **Learn from MIDI** again to stop without changes.
+The status line below the buttons shows the keys played and the result. The notes get default settings, and the automation of the old notes is lost. **Undo learn** brings the chord back as it was, until the chords are changed in another way. Keys more than 30 semitones above that C are left out, and the status line says so. Click **Learn from MIDI** again to stop without changes.
 
 If no keyboard is found, connect it and choose the MIDI interface in **Edit > Settings > MIDI**, then restart LMMS: it looks for keyboards when it starts.
 

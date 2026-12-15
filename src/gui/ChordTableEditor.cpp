@@ -179,7 +179,9 @@ ChordTableEditor::ChordTableEditor() :
 		"Then set its distance from the played note with KEY."), 0, 4);
 	m_learnButton = addButton(tr("Learn from MIDI"), tr("Click, then play the chord on your MIDI keyboard, "
 		"all keys together or one after the other. When you let go of all keys, they replace the notes of this "
-		"chord: the lowest key becomes 0, the others their distance from it. Their other settings start "
+		"chord. Each key becomes its distance from the lowest C played or lying between the keys "
+		"(C-E-G gives 0, 4, 7, G-B-D gives -5, -1, 2), or else from the C below them (E-G-B gives 4, 7, 11). "
+		"Their other settings start "
 		"from the defaults. Click again to stop without changes."), 1, 4);
 	m_learnButton->setCheckable(true);
 	m_undoLearnButton = addButton(tr("Undo learn"), tr("Puts back the chord as it was before the last "
@@ -770,7 +772,7 @@ void ChordTableEditor::finishLearning()
 	QString status = tr("Played: %1. Entered as %2.").arg(played, text.join(", "));
 	if (leftOut > 0)
 	{
-		status += " " + tr("Left out %n key(s) more than %1 semitones above the lowest.", nullptr, leftOut)
+		status += " " + tr("Left out %n key(s) more than %1 semitones above the C they count from.", nullptr, leftOut)
 			.arg(ChordNote::MaxKeyDistance);
 	}
 	m_learnStatus->setText(status);

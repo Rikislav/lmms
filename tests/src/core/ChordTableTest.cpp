@@ -209,7 +209,8 @@ private slots:
 		song->clearProject();
 	}
 
-	//! Keys played on a MIDI keyboard, in any order, become distances from the lowest
+	//! Keys played on a MIDI keyboard, in any order, become distances from a C: the lowest one played
+	//! or between the keys, else the one below them
 	void testDistancesFromKeys()
 	{
 		int leftOut = -1;
@@ -217,9 +218,18 @@ private slots:
 		QCOMPARE(leftOut, 0);
 		// Repeated keys count once, octaves are kept
 		QCOMPARE(ChordTable::distancesFromKeys({48, 52, 48, 55, 60}), (std::vector{0, 4, 7, 12}));
-		QCOMPARE(ChordTable::distancesFromKeys({61}), (std::vector{0}));
-		// The table's limit is 30 semitones above the base note
-		QCOMPARE(ChordTable::distancesFromKeys({40, 70, 71, 90}, &leftOut), (std::vector{0, 30}));
+		// No C among or between the keys: from the C below, so only the keys played are in the chord
+		QCOMPARE(ChordTable::distancesFromKeys({71, 64, 67}), (std::vector{4, 7, 11}));
+		QCOMPARE(ChordTable::distancesFromKeys({61}), (std::vector{1}));
+		// A C between the keys, not played: G3 B3 D4 around C4
+		QCOMPARE(ChordTable::distancesFromKeys({55, 59, 62}), (std::vector{-5, -1, 2}));
+		// A C played, with keys below it
+		QCOMPARE(ChordTable::distancesFromKeys({55, 60, 64}), (std::vector{-5, 0, 4}));
+		// Several Cs: the lowest one
+		QCOMPARE(ChordTable::distancesFromKeys({50, 60, 72, 76}), (std::vector{-10, 0, 12, 16}));
+		QCOMPARE(ChordTable::distancesFromKeys({0, 4}), (std::vector{0, 4}));
+		// The table's limit is 30 semitones above that C. Below it, keys are at most 11 away.
+		QCOMPARE(ChordTable::distancesFromKeys({20, 50, 52, 84, 85}, &leftOut), (std::vector{-4, 26, 28}));
 		QCOMPARE(leftOut, 2);
 		QVERIFY(ChordTable::distancesFromKeys({}, &leftOut).empty());
 		QCOMPARE(leftOut, 0);

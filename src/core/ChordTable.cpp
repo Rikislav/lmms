@@ -39,6 +39,7 @@
 #include "DataFile.h"
 #include "Engine.h"
 #include "lmms_math.h"
+#include "Note.h"
 #include "panning.h"
 #include "volume.h"
 
@@ -542,9 +543,22 @@ std::vector<int> ChordTable::distancesFromKeys(std::vector<int> keys, int* leftO
 	keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
 
 	std::vector<int> distances;
+	if (keys.empty())
+	{
+		if (leftOut != nullptr) { *leftOut = 0; }
+		return distances;
+	}
+
+	// In MIDI, C is a multiple of 12
+	const int lowest = keys.front();
+	const int cBelow = lowest - ((lowest % KeysPerOctave) + KeysPerOctave) % KeysPerOctave;
+	const int cAbove = cBelow == lowest ? lowest : cBelow + KeysPerOctave;
+	// The lowest C played or between the keys, else the one below
+	const int c = cAbove <= keys.back() ? cAbove : cBelow;
 	for (const int key : keys)
 	{
-		const int distance = key - keys.front();
+		const int distance = key - c;
+		// Keys are at most 11 below that C, so only the upper limit matters
 		if (distance > ChordNote::MaxKeyDistance) { break; }
 		distances.push_back(distance);
 	}

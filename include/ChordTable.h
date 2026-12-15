@@ -153,9 +153,11 @@ public:
 	void cloneNote(int chordIndex, int noteIndex);
 	bool removeNote(int chordIndex, int noteIndex);
 
-	//! Turns keys played together into the distances of a chord: the lowest key is the base note,
-	//! the others follow from low to high. Repeated keys count once. Keys more than
-	//! ChordNote::MaxKeyDistance above the lowest are left out, and counted in \p leftOut.
+	//! Turns MIDI keys played together into the distances of a chord, from low to high, so that only the
+	//! keys played are in the chord. They count from the lowest C that was played or lies between the
+	//! keys (G-B-D gives -5, -1, 2), or else from the C below the lowest key (E-G-B gives 4, 7, 11).
+	//! Repeated keys count once. Keys more than ChordNote::MaxKeyDistance above that C are left
+	//! out, and counted in \p leftOut.
 	static std::vector<int> distancesFromKeys(std::vector<int> keys, int* leftOut = nullptr);
 	//! Replaces all notes of a chord by new ones with the given distances and default settings
 	bool setChordKeys(int chordIndex, const std::vector<int>& distances);
