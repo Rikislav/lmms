@@ -2,7 +2,7 @@
 
 This is an unofficial fork of [LMMS](https://lmms.io), the free music production software. LMMS has a fixed list of chords and scales. Here you can edit that list: change the chords, add your own, and give every note of a chord its own volume, panning and length. The arpeggiator, chord stacking and the piano roll all use your chords.
 
-![The chord table editor with a major chord](doc/chord-table.png)
+![The chord table editor with an eight-note arpeggio pattern, its Learn from MIDI and Play buttons](doc/chord-table.png)
 
 > **Status (December 2026):** working and usable, based on LMMS 1.3.0-alpha.2. Built and tested only on Windows 11. There is no download yet; you have to build it yourself. The official LMMS project is not involved, so please do not report problems of this fork there.
 
@@ -43,11 +43,13 @@ Point at any button or knob in the editor to see a short explanation of what it 
 ### Make your own chord
 
 1. Click **New chord**, or select a similar one and click **Clone chord**.
-2. Type a name.
+2. Type a name and press Enter.
 3. Click **Add note** for each further note and set its **KEY**, the distance in semitones from the note you play. A major chord is 0, 4, 7. Values from -30 to 30 are possible.
 4. Select the chord in an instrument, under **STACKING** (all notes together) or **ARPEGGIO** (one after the other), and switch that section on.
 
 Changes can be heard at once, also while the song is playing.
+
+**Keeping the original.** If you change a chord, type a new name below it and press Enter, your version is added as a new chord at the end of the list, and the chord you started from goes back to how it was when you chose it. This keeps the built-in chords safe, which stock songs use. To rename the chosen chord itself, type the name and click **Rename**.
 
 ### Play a chord on your MIDI keyboard
 
