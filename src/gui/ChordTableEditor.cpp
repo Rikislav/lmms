@@ -145,8 +145,17 @@ ChordTableEditor::ChordTableEditor() :
 	topLayout->addWidget(chordCombo, 0, 0);
 
 	m_nameEdit = new QLineEdit();
-	m_nameEdit->setToolTip(tr("Name of the chord. Type to rename it; instruments show the new name at once."));
-	topLayout->addWidget(m_nameEdit, 1, 0);
+	m_nameEdit->setToolTip(tr("Type a name and press Enter to keep the chord as it is now as a new chord, at the end "
+		"of the list. The chosen chord goes back to how it was when you chose it. To rename the chosen chord "
+		"instead, click \"Rename\". Right after \"New chord\" or \"Clone chord\", Enter just names the new chord."));
+	auto renameButton = new QPushButton(tr("Rename"));
+	renameButton->setToolTip(tr("Gives the chosen chord the name typed on the left, keeping all its changes. "
+		"Instruments show the new name at once."));
+	auto nameLayout = new QHBoxLayout();
+	nameLayout->setSpacing(3);
+	nameLayout->addWidget(m_nameEdit, 1);
+	nameLayout->addWidget(renameButton);
+	topLayout->addLayout(nameLayout, 1, 0);
 
 	const auto addButton = [&](const QString& text, const QString& toolTip, int row, int column)
 	{
@@ -221,15 +230,13 @@ ChordTableEditor::ChordTableEditor() :
 	connect(m_playArpeggioButton, &QPushButton::toggled, this, [this](bool on) { play(on, true); });
 	connect(addNoteButton, &QPushButton::clicked, this, [this, table]
 	{
+		m_editingSelected = true;
 		table->addNote(m_chordModel.value());
+		m_editingSelected = false;
 		Engine::getSong()->setModified();
 	});
-	// textEdited is not emitted if the text is changed by the program
-	connect(m_nameEdit, &QLineEdit::textEdited, this, [this, table](const QString& text)
-	{
-		table->renameChord(m_chordModel.value(), text);
-		Engine::getSong()->setModified();
-	});
+	connect(m_nameEdit, &QLineEdit::returnPressed, this, &ChordTableEditor::addChordWithName);
+	connect(renameButton, &QPushButton::clicked, this, &ChordTableEditor::renameSelectedChord);
 
 	table->updateComboModel(m_chordModel);
 	connect(&m_chordModel, &ComboBoxModel::dataChanged, this, &ChordTableEditor::updateForm);
@@ -333,6 +340,9 @@ void ChordTableEditor::updateForm()
 	const auto chord = table->chord(m_chordModel.value());
 	if (chord == nullptr) { return; }
 
+	if (m_chordModel.value() != m_originalChord) { rememberOriginal(); }
+	if (m_chordModel.value() != m_freshChord) { m_freshChord = -1; }
+
 	// Do not move the cursor while the user is typing
 	if (m_nameEdit->text() != chord->getName()) { m_nameEdit->setText(chord->getName()); }
 	m_removeChordButton->setEnabled(table->size() > 1);
@@ -353,6 +363,8 @@ void ChordTableEditor::updateChords(int removedChord)
 {
 	// After any other change, the saved chord could be put back in the wrong place
 	if (!m_changingChord) { clearUndo(); }
+	// The chords were replaced or moved: remember the selected one as it is now
+	if (!m_changingChord && !m_editingSelected) { m_originalChord = -1; }
 
 	{
 		// The form is updated below, once
@@ -436,7 +448,9 @@ QWidget* ChordTableEditor::createNoteWidget(ChordNote* note, int index)
 	cloneButton->setToolTip(tr("Inserts a copy of this note right after it, with all its settings."));
 	connect(cloneButton, &QPushButton::clicked, this, [this, index]
 	{
+		m_editingSelected = true;
 		Engine::chordTable()->cloneNote(m_chordModel.value(), index);
+		m_editingSelected = false;
 		Engine::getSong()->setModified();
 	}, Qt::QueuedConnection);
 	layout->addWidget(cloneButton);
@@ -447,6 +461,8 @@ QWidget* ChordTableEditor::createNoteWidget(ChordNote* note, int index)
 		: tr("The first note can not be removed, a chord needs at least one note."));
 	connect(removeButton, &QPushButton::clicked, this, [this, index] { removeNote(index); }, Qt::QueuedConnection);
 	layout->addWidget(removeButton);
+	// Keep everything at the top when the window is taller than needed
+	layout->addStretch(1);
 
 	// Ask to save the project after changes made by the user, but not after those made by automation
 	for (AutomatableModel* model : std::initializer_list<AutomatableModel*>{&note->m_keyModel, &note->m_volumeModel,
@@ -526,7 +542,9 @@ void ChordTableEditor::resetTable()
 
 void ChordTableEditor::addChord()
 {
-	m_chordModel.setValue(Engine::chordTable()->addChord());
+	const int index = Engine::chordTable()->addChord();
+	m_freshChord = index;
+	m_chordModel.setValue(index);
 	Engine::getSong()->setModified();
 	m_nameEdit->setFocus();
 	m_nameEdit->selectAll();
@@ -537,8 +555,104 @@ void ChordTableEditor::addChord()
 
 void ChordTableEditor::cloneChord()
 {
-	m_chordModel.setValue(Engine::chordTable()->cloneChord(m_chordModel.value()));
+	const int index = Engine::chordTable()->cloneChord(m_chordModel.value());
+	m_freshChord = index;
+	m_chordModel.setValue(index);
 	Engine::getSong()->setModified();
+	m_nameEdit->setFocus();
+	m_nameEdit->selectAll();
+}
+
+
+
+
+void ChordTableEditor::rememberOriginal()
+{
+	m_originalChord = m_chordModel.value();
+	m_originalDocument.clear();
+	QDomElement element = m_originalDocument.createElement("chord");
+	m_originalDocument.appendChild(element);
+	if (!Engine::chordTable()->saveChord(m_originalChord, m_originalDocument, element)) { m_originalChord = -1; }
+}
+
+
+
+
+bool ChordTableEditor::differsFromOriginal() const
+{
+	if (m_originalChord != m_chordModel.value()) { return false; }
+
+	QDomDocument document;
+	QDomElement element = document.createElement("chord");
+	document.appendChild(element);
+	Engine::chordTable()->saveChord(m_originalChord, document, element);
+	// Only the notes count
+	element.setAttribute("name", m_originalDocument.documentElement().attribute("name"));
+	return document.toString() != m_originalDocument.toString();
+}
+
+
+
+
+void ChordTableEditor::addChordWithName()
+{
+	const auto table = Engine::chordTable();
+	const int index = m_chordModel.value();
+	const auto chord = table->chord(index);
+	if (chord == nullptr) { return; }
+
+	const QString name = m_nameEdit->text().trimmed();
+	if (name.isEmpty() || name == chord->getName())
+	{
+		m_nameEdit->setText(chord->getName());
+		return;
+	}
+
+	if (index == m_freshChord)
+	{
+		renameSelectedChord();
+		return;
+	}
+
+	// The chord as it is now, with all changes since it was selected
+	QDomDocument document;
+	QDomElement current = document.createElement("chord");
+	table->saveChord(index, document, current);
+	const QString originalName = chord->getName();
+	const bool changed = differsFromOriginal();
+
+	m_changingChord = true;
+	if (changed) { table->restoreChord(index, m_originalDocument.documentElement()); }
+	const int newIndex = table->cloneChord(index);
+	table->restoreChord(newIndex, current);
+	table->renameChord(newIndex, name);
+	m_changingChord = false;
+	clearUndo();
+
+	m_chordModel.setValue(newIndex);
+	Engine::getSong()->setModified();
+	m_learnStatus->setText(changed
+		? tr("\"%1\" was added at the end of the list. \"%2\" is back as it was when you chose it.").arg(name, originalName)
+		: tr("\"%1\" was added at the end of the list, as a copy of \"%2\".").arg(name, originalName));
+}
+
+
+
+
+void ChordTableEditor::renameSelectedChord()
+{
+	const auto table = Engine::chordTable();
+	const auto chord = table->chord(m_chordModel.value());
+	const QString name = m_nameEdit->text().trimmed();
+	if (chord == nullptr) { return; }
+	if (name.isEmpty() || name == chord->getName())
+	{
+		m_nameEdit->setText(chord->getName());
+		return;
+	}
+	table->renameChord(m_chordModel.value(), name);
+	Engine::getSong()->setModified();
+	m_learnStatus->setText(tr("Renamed to \"%1\".").arg(name));
 }
 
 
@@ -559,7 +673,9 @@ void ChordTableEditor::removeChord()
 
 void ChordTableEditor::removeNote(int index)
 {
+	m_editingSelected = true;
 	Engine::chordTable()->removeNote(m_chordModel.value(), index);
+	m_editingSelected = false;
 	Engine::getSong()->setModified();
 }
 

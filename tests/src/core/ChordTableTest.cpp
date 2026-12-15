@@ -251,6 +251,15 @@ private slots:
 		QCOMPARE(chord->getName(), QString("Mine"));
 		QCOMPARE(chord->note(1)->m_panningModel.value(), -40.f);
 
+		// With the same number of notes, the notes stay and only their values change
+		const ChordNote* kept = table->chord(index)->note(2);
+		table->chord(index)->note(2)->m_keyModel.setValue(9);
+		table->chord(index)->note(2)->m_lengthModel.setValue(250);
+		QVERIFY(table->restoreChord(index, saved));
+		QCOMPARE(table->chord(index)->note(2), kept);
+		QCOMPARE(keys(table->chord(index)), (std::vector{0, 4, 7}));
+		QCOMPARE(kept->m_lengthModel.value(), 100.f);
+
 		QVERIFY(!table->setChordKeys(index, {}));
 		QVERIFY(!table->setChordKeys(table->size(), {0}));
 		QVERIFY(!table->restoreChord(index, doc.createElement("chord")));

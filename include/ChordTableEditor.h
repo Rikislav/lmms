@@ -85,6 +85,11 @@ private slots:
 	void setLearning(bool on);
 	void undoLearn();
 
+	//! Enter in the name field: the chord as it is now becomes a new chord with that name,
+	//! and the selected one goes back to how it was when it was selected
+	void addChordWithName();
+	void renameSelectedChord();
+
 	//! Starts playing the chord as an arpeggio or stacked, or stops
 	void play(bool on, bool arpeggio);
 	//! While playing, makes the changes heard: the chord is replaced, and a stacked chord started again
@@ -102,6 +107,10 @@ private:
 	void finishLearning();
 	void clearUndo();
 	QString learnedKeyNames() const;
+
+	//! Remembers the selected chord as it is now, to put it back after "save as new chord"
+	void rememberOriginal();
+	bool differsFromOriginal() const;
 
 	//! The instrument track the Play button uses, or nullptr if the song has none
 	InstrumentTrack* previewTrack() const;
@@ -125,6 +134,11 @@ private:
 	std::set<int> m_heldKeys;
 	std::vector<int> m_learnedKeys;   //!< in the order they were first pressed
 	bool m_changingChord = false;     //!< the table is changed by learning or its undo
+
+	int m_originalChord = -1;         //!< chord of m_originalDocument, or -1
+	QDomDocument m_originalDocument;
+	int m_freshChord = -1;            //!< just made by "New chord" or "Clone chord": the name field renames it
+	bool m_editingSelected = false;   //!< the table is changed by editing the notes of the selected chord
 
 	int m_undoChord = -1;             //!< chord that "Undo learn" puts back, or -1
 	QDomDocument m_undoDocument;

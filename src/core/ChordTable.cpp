@@ -594,7 +594,13 @@ bool ChordTable::restoreChord(int chordIndex, const QDomElement& element)
 	}
 	if (notes.empty()) { return false; }
 
-	replaceNotes(chordIndex, std::move(notes));
+	auto& current = m_chords[chordIndex]->m_notes;
+	if (notes.size() == current.size())
+	{
+		// Only values change, so the notes keep their automation
+		for (std::size_t i = 0; i < notes.size(); ++i) { current[i]->copyFrom(*notes[i]); }
+	}
+	else { replaceNotes(chordIndex, std::move(notes)); }
 	renameChord(chordIndex, element.attribute("name"));
 	return true;
 }

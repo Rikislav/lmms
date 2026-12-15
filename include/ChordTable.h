@@ -161,7 +161,8 @@ public:
 	bool setChordKeys(int chordIndex, const std::vector<int>& distances);
 	//! Writes one chord into \p element, for restoreChord()
 	bool saveChord(int chordIndex, QDomDocument& doc, QDomElement& element) const;
-	//! Gives a chord back the name and notes saved by saveChord()
+	//! Gives a chord back the name and notes saved by saveChord(). If the number of notes is the same,
+	//! only their values change and their automation is kept.
 	bool restoreChord(int chordIndex, const QDomElement& element);
 
 	bool loadFile(const QString& fileName);
