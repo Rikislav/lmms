@@ -26,7 +26,8 @@ In December 2026 Riki Sluga, the author of the original fork, took the work up a
 | Editable chord table, editor, 40 patterns | Done |
 | Switching single notes off ("Active"), unfinished in 2018 | Done |
 | Length of each note (new) | Done |
-| Entering a chord by playing it on a MIDI keyboard | Planned |
+| Entering a chord by playing it on a MIDI keyboard (new) | Done |
+| Listening to a chord or arpeggio from the editor (new) | Done |
 | Extended MIDI controller | Not ported; the 2018 code is no longer published here |
 
 Two problems of LMMS itself were fixed along the way: a crash when an arpeggio with a single note is repeated twice in the direction "Up and down", and a slowdown with very many objects.
@@ -37,6 +38,8 @@ Two problems of LMMS itself were fixed along the way: a crash when an arpeggio w
 
 Choose **Edit > Chord table**. Or open an instrument, go to its chord and arpeggio tab, and click **Edit** next to a chord: the editor opens with that chord.
 
+Point at any button or knob in the editor to see a short explanation of what it does. The window grows by itself to show all the settings of the notes.
+
 ### Make your own chord
 
 1. Click **New chord**, or select a similar one and click **Clone chord**.
@@ -45,6 +48,26 @@ Choose **Edit > Chord table**. Or open an instrument, go to its chord and arpegg
 4. Select the chord in an instrument, under **STACKING** (all notes together) or **ARPEGGIO** (one after the other), and switch that section on.
 
 Changes can be heard at once, also while the song is playing.
+
+### Play a chord on your MIDI keyboard
+
+1. Select the chord to replace, or make a new one.
+2. Click **Learn from MIDI**.
+3. Play the chord on your keyboard, all keys together or one after the other.
+4. When you let go of all keys, the chord is entered: the lowest key becomes 0 and the others their distance from it. C, E and G give 0, 4, 7.
+
+The status line below the buttons shows the keys played and the result. The notes get default settings, and the automation of the old notes is lost. **Undo learn** brings the chord back as it was, until the chords are changed in another way. Keys more than 30 semitones above the lowest are left out, and the status line says so. Click **Learn from MIDI** again to stop without changes.
+
+If no keyboard is found, connect it and choose the MIDI interface in **Edit > Settings > MIDI**, then restart LMMS: it looks for keyboards when it starts.
+
+### Listen while you edit
+
+- **Play chord** plays all notes of the chord together; **Play arpeggio** plays it as an arpeggio, with the settings of the arpeggio tab (range, time, gate, direction and so on).
+- Click once to start and again to stop. Only one plays at a time.
+- While it plays, every change is heard at once: another chord, a key, a knob, a note added or removed, a learned chord.
+- It plays C4 on the instrument whose **Edit** button opened the editor, or else on the instrument window in front, or the first instrument track. Its name is shown before the buttons.
+- "Play chord" holds the instrument's arpeggio off meanwhile. With "Play arpeggio", the instrument's stacking, if switched on, stacks each arpeggio note, as in the song.
+- The song is not changed. If the song plays the same instrument at the same time, it also uses the editor's chord until you stop.
 
 ### Settings of each note
 
@@ -90,7 +113,7 @@ Your chords are also in the chord list of the piano roll. Placing a chord uses i
 
 ## Building
 
-Get the branch `chord-table` with its submodules and follow the LMMS guide, [Compiling LMMS](https://github.com/LMMS/lmms/wiki/Compiling). Nothing extra is needed for the chord table. It has been built with Visual Studio 2026 and Qt 6.8; other systems have not been tried.
+Get this branch with its submodules and follow the LMMS guide, [Compiling LMMS](https://github.com/LMMS/lmms/wiki/Compiling). Nothing extra is needed for the chord table. It has been built with Visual Studio 2026 and Qt 6.8; other systems have not been tried.
 
 ## License and credits
 
