@@ -34,6 +34,7 @@
 #include "GroupBox.h"
 #include "FontHelper.h"
 #include "GuiApplication.h"
+#include "InstrumentTrack.h"
 #include "Knob.h"
 #include "TempoSyncKnob.h"
 
@@ -64,8 +65,13 @@ InstrumentFunctionNoteStackingView::InstrumentFunctionNoteStackingView( Instrume
 
 	auto editButton = new QPushButton(tr("Edit"));
 	editButton->setFont(adjustedToPixelSize(editButton->font(), SMALL_FONT_SIZE));
-	editButton->setToolTip(tr("Open the selected chord in the chord table editor"));
-	connect(editButton, &QPushButton::clicked, this, [this] { getGUI()->chordTableEditor()->showChord(m_cc->m_chordsModel.value()); });
+	editButton->setToolTip(tr("Open the selected chord in the chord table editor. Its \"Play\" buttons then "
+		"play on this instrument."));
+	connect(editButton, &QPushButton::clicked, this, [this]
+	{
+		getGUI()->chordTableEditor()->showChord(m_cc->m_chordsModel.value(),
+			dynamic_cast<InstrumentTrack*>(m_cc->parentModel()));
+	});
 
 	m_chordRangeKnob->setHintText( tr( "Chord range:" ), " " + tr( "octave(s)" ) );
 
@@ -142,8 +148,13 @@ InstrumentFunctionArpeggioView::InstrumentFunctionArpeggioView( InstrumentFuncti
 
 	auto editButton = new QPushButton(tr("Edit"));
 	editButton->setFont(adjustedToPixelSize(editButton->font(), SMALL_FONT_SIZE));
-	editButton->setToolTip(tr("Open the selected chord in the chord table editor"));
-	connect(editButton, &QPushButton::clicked, this, [this] { getGUI()->chordTableEditor()->showChord(m_a->m_arpModel.value()); });
+	editButton->setToolTip(tr("Open the selected chord in the chord table editor. Its \"Play\" buttons then "
+		"play on this instrument."));
+	connect(editButton, &QPushButton::clicked, this, [this]
+	{
+		getGUI()->chordTableEditor()->showChord(m_a->m_arpModel.value(),
+			dynamic_cast<InstrumentTrack*>(m_a->parentModel()));
+	});
 
 	auto arpDirectionLabel = new QLabel(tr("Direction:"));
 	arpDirectionLabel->setFont(adjustedToPixelSize(arpDirectionLabel->font(), DEFAULT_FONT_SIZE));

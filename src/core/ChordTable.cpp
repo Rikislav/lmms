@@ -536,6 +536,88 @@ bool ChordTable::removeNote(int chordIndex, int noteIndex)
 
 
 
+std::vector<int> ChordTable::distancesFromKeys(std::vector<int> keys, int* leftOut)
+{
+	std::sort(keys.begin(), keys.end());
+	keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+
+	std::vector<int> distances;
+	for (const int key : keys)
+	{
+		const int distance = key - keys.front();
+		if (distance > ChordNote::MaxKeyDistance) { break; }
+		distances.push_back(distance);
+	}
+	if (leftOut != nullptr) { *leftOut = static_cast<int>(keys.size() - distances.size()); }
+	return distances;
+}
+
+
+
+
+bool ChordTable::setChordKeys(int chordIndex, const std::vector<int>& distances)
+{
+	if (chord(chordIndex) == nullptr || distances.empty()) { return false; }
+
+	std::vector<std::unique_ptr<ChordNote>> notes;
+	for (const int distance : distances)
+	{
+		notes.push_back(std::make_unique<ChordNote>(m_chords[chordIndex].get()));
+		notes.back()->m_keyModel.setInitValue(distance);
+	}
+	replaceNotes(chordIndex, std::move(notes));
+	return true;
+}
+
+
+
+
+bool ChordTable::saveChord(int chordIndex, QDomDocument& doc, QDomElement& element) const
+{
+	if (chord(chordIndex) == nullptr) { return false; }
+	m_chords[chordIndex]->saveSettings(doc, element);
+	return true;
+}
+
+
+
+
+bool ChordTable::restoreChord(int chordIndex, const QDomElement& element)
+{
+	if (chord(chordIndex) == nullptr) { return false; }
+
+	std::vector<std::unique_ptr<ChordNote>> notes;
+	for (auto e = element.firstChildElement("semitone"); !e.isNull(); e = e.nextSiblingElement("semitone"))
+	{
+		notes.push_back(std::make_unique<ChordNote>(m_chords[chordIndex].get()));
+		notes.back()->loadSettings(e);
+	}
+	if (notes.empty()) { return false; }
+
+	replaceNotes(chordIndex, std::move(notes));
+	renameChord(chordIndex, element.attribute("name"));
+	return true;
+}
+
+
+
+
+void ChordTable::replaceNotes(int chordIndex, std::vector<std::unique_ptr<ChordNote>> notes)
+{
+	emit aboutToChange();
+	{
+		const auto guard = Engine::audioEngine()->requestChangesGuard();
+		auto& chord = *m_chords[chordIndex];
+		// The old notes are deleted when this function returns, outside of the lock
+		std::swap(chord.m_notes, notes);
+		chord.updateNoteNames();
+	}
+	emit changed(-1);
+}
+
+
+
+
 bool ChordTable::loadFile(const QString& fileName)
 {
 	DataFile dataFile(fileName);

@@ -255,6 +255,8 @@ MainWindow::~MainWindow()
 	delete getGUI()->automationEditor();
 	delete getGUI()->pianoRoll();
 	delete getGUI()->songEditor();
+	// Its MIDI input must be closed before the MIDI client is deleted
+	delete getGUI()->chordTableEditor();
 	// destroy engine which will do further cleanups etc.
 	Engine::destroy();
 }

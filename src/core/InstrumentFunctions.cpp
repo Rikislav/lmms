@@ -97,10 +97,10 @@ void InstrumentFunctionNoteStacking::processNote( NotePlayHandle * _n )
 	// time an audio-buffer is rendered...
 	if( ( _n->origin() == NotePlayHandle::Origin::Arpeggio || ( _n->hasParent() == false && _n->instrumentTrack()->isArpeggioEnabled() == false ) ) &&
 			_n->totalFramesPlayed() == 0 &&
-			m_chordsEnabledModel.value() == true && ! _n->isReleased() )
+			isEnabled() && ! _n->isReleased() )
 	{
 		// then insert sub-notes for chord
-		const auto chord = Engine::chordTable()->chord(m_chordsModel.value());
+		const auto chord = Engine::chordTable()->chord(chordIndex());
 		if (chord == nullptr) { return; }
 
 		for( int octave_cnt = 0; octave_cnt < m_chordRangeModel.value(); ++octave_cnt )
@@ -221,7 +221,7 @@ void InstrumentFunctionArpeggio::processNote( NotePlayHandle * _n )
 	const int base_note_key = _n->key();
 	if( _n->origin() == NotePlayHandle::Origin::Arpeggio ||
 		_n->origin() == NotePlayHandle::Origin::NoteStacking ||
-		!m_arpEnabledModel.value() ||
+		!isEnabled() ||
 		_n->isReleased() )
 	{
 		return;
@@ -230,7 +230,7 @@ void InstrumentFunctionArpeggio::processNote( NotePlayHandle * _n )
 	// Set master note if not playing arp note or it will play as an ordinary note
 	_n->setMasterNote();
 
-	const auto chord = Engine::chordTable()->chord(m_arpModel.value());
+	const auto chord = Engine::chordTable()->chord(chordIndex());
 	const auto arpMode = static_cast<ArpMode>(m_arpModeModel.value());
 
 	ConstNotePlayHandleList cnphv = NotePlayHandle::nphsOfInstrumentTrack(_n->instrumentTrack());

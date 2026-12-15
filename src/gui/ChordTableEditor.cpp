@@ -24,16 +24,23 @@
 
 #include "ChordTableEditor.h"
 
+#include <algorithm>
+#include <atomic>
+
 #include <QDir>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QHideEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QShowEvent>
+#include <QTimer>
 
+#include "AudioEngine.h"
 #include "AutomatableSlider.h"
 #include "ChordTable.h"
 #include "ComboBox.h"
@@ -48,12 +55,73 @@
 #include "Knob.h"
 #include "LcdSpinBox.h"
 #include "LedCheckBox.h"
+#include "InstrumentTrack.h"
+#include "InstrumentTrackView.h"
+#include "InstrumentTrackWindow.h"
 #include "MainWindow.h"
+#include "MidiClient.h"
+#include "MidiEvent.h"
+#include "MidiEventProcessor.h"
+#include "MidiPort.h"
+#include "Note.h"
 #include "Song.h"
 #include "SubWindow.h"
 
 namespace lmms::gui
 {
+
+
+//! Receives the keys played on all MIDI inputs and passes them to the editor
+class ChordTableEditor::MidiListener : public MidiEventProcessor
+{
+public:
+	explicit MidiListener(ChordTableEditor* editor) :
+		m_editor(editor),
+		m_port(ChordTableEditor::tr("Chord table"), Engine::audioEngine()->midiClient(), this, nullptr,
+			MidiPort::Mode::Input)
+	{
+	}
+
+	void setListening(bool on)
+	{
+		// Read again each time, to include inputs connected since the last time
+		const auto ports = m_port.readablePorts();
+		for (auto it = ports.begin(); it != ports.end(); ++it) { m_port.subscribeReadablePort(it.key(), on); }
+		m_listening = on;
+	}
+
+	//! Raw MIDI clients have no list of inputs and always pass their events on
+	bool hasInput() const
+	{
+		return Engine::audioEngine()->midiClient()->isRaw() || !m_port.readablePorts().isEmpty();
+	}
+
+	void processInEvent(const MidiEvent& event, const TimePos&, f_cnt_t) override
+	{
+		if (!m_listening) { return; }
+
+		bool pressed = false;
+		switch (event.type())
+		{
+			case MidiNoteOn: pressed = event.velocity() > 0; break;
+			case MidiNoteOff: break;
+			default: return;
+		}
+
+		// MIDI events may come from another thread
+		const int key = event.key();
+		QMetaObject::invokeMethod(m_editor, [editor = m_editor, key, pressed] { editor->learnKey(key, pressed); },
+			Qt::QueuedConnection);
+	}
+
+	void processOutEvent(const MidiEvent&, const TimePos&, f_cnt_t) override {}
+
+private:
+	ChordTableEditor* m_editor;
+	std::atomic<bool> m_listening = false;
+	MidiPort m_port;
+};
+
 
 
 ChordTableEditor::ChordTableEditor() :
@@ -72,10 +140,12 @@ ChordTableEditor::ChordTableEditor() :
 
 	auto chordCombo = new ComboBox();
 	chordCombo->setModel(&m_chordModel);
+	chordCombo->setToolTip(tr("The chord being edited. Click to choose another one. Instruments choose their "
+		"chords from this same list."));
 	topLayout->addWidget(chordCombo, 0, 0);
 
 	m_nameEdit = new QLineEdit();
-	m_nameEdit->setToolTip(tr("Name of the chord"));
+	m_nameEdit->setToolTip(tr("Name of the chord. Type to rename it; instruments show the new name at once."));
 	topLayout->addWidget(m_nameEdit, 1, 0);
 
 	const auto addButton = [&](const QString& text, const QString& toolTip, int row, int column)
@@ -85,15 +155,45 @@ ChordTableEditor::ChordTableEditor() :
 		topLayout->addWidget(button, row, column);
 		return button;
 	};
-	auto newButton = addButton(tr("New chord"), tr("Add a chord with a single note"), 0, 1);
-	auto cloneButton = addButton(tr("Clone chord"), tr("Add a copy of this chord"), 1, 1);
-	m_removeChordButton = addButton(tr("Delete chord"), tr("Remove this chord from the table"), 0, 2);
-	auto resetButton = addButton(tr("Reset table"), tr("Go back to the built-in chords"), 1, 2);
-	auto openButton = addButton(tr("Open"), tr("Replace the table with one from a file"), 0, 3);
-	auto saveButton = addButton(tr("Save"), tr("Save the table to a file. It is also saved in the project."), 1, 3);
-	auto addNoteButton = addButton(tr("Add note"), tr("Add a note to this chord"), 0, 4);
+	auto newButton = addButton(tr("New chord"), tr("Adds a chord with one note at the end of the list. "
+		"Give it a name, then add notes with \"Add note\" or play it with \"Learn from MIDI\"."), 0, 1);
+	auto cloneButton = addButton(tr("Clone chord"), tr("Adds a copy of this chord at the end of the list, "
+		"to make a variant without changing the original."), 1, 1);
+	m_removeChordButton = addButton(tr("Delete chord"), tr("Removes this chord from the list. Instruments that "
+		"use it switch to the first chord. The last chord can not be deleted."), 0, 2);
+	auto resetButton = addButton(tr("Reset table"), tr("Throws away all changes made to the chords of this "
+		"project and goes back to the built-in chords."), 1, 2);
+	auto openButton = addButton(tr("Open"), tr("Replaces all chords with a table saved earlier (.ctd file)."), 0, 3);
+	auto saveButton = addButton(tr("Save"), tr("Saves all chords to a .ctd file, to use them in other projects. "
+		"The project keeps its own copy anyway."), 1, 3);
+	auto addNoteButton = addButton(tr("Add note"), tr("Adds a note at the end of this chord. "
+		"Then set its distance from the played note with KEY."), 0, 4);
+	m_learnButton = addButton(tr("Learn from MIDI"), tr("Click, then play the chord on your MIDI keyboard, "
+		"all keys together or one after the other. When you let go of all keys, they replace the notes of this "
+		"chord: the lowest key becomes 0, the others their distance from it. Their other settings start "
+		"from the defaults. Click again to stop without changes."), 1, 4);
+	m_learnButton->setCheckable(true);
+	m_undoLearnButton = addButton(tr("Undo learn"), tr("Puts back the chord as it was before the last "
+		"\"Learn from MIDI\". Possible until the chords are changed in another way."), 2, 4);
+	m_undoLearnButton->setEnabled(false);
+	m_playChordButton = addButton(tr("Play chord"), QString(), 2, 2);
+	m_playChordButton->setCheckable(true);
+	m_playArpeggioButton = addButton(tr("Play arpeggio"), QString(), 2, 3);
+	m_playArpeggioButton->setCheckable(true);
+	m_previewRefreshTimer = new QTimer(this);
+	m_previewRefreshTimer->setSingleShot(true);
+	m_previewRefreshTimer->setInterval(80);
+	connect(m_previewRefreshTimer, &QTimer::timeout, this, &ChordTableEditor::refreshPreview);
+	m_previewLabel = new QLabel();
+	m_previewLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+	topLayout->addWidget(m_previewLabel, 2, 0, 1, 2);
+	m_learnStatus = new QLabel();
+	m_learnStatus->setWordWrap(true);
+	m_learnStatus->setToolTip(tr("Messages of \"Learn from MIDI\" and \"Play\""));
+	topLayout->addWidget(m_learnStatus, 3, 0, 1, 5);
 
 	auto scrollArea = new QScrollArea();
+	m_scrollArea = scrollArea;
 	scrollArea->setFrameStyle(QFrame::NoFrame);
 	scrollArea->setWidgetResizable(true);
 	m_notesWidget = new QWidget();
@@ -110,6 +210,15 @@ ChordTableEditor::ChordTableEditor() :
 	connect(resetButton, &QPushButton::clicked, this, &ChordTableEditor::resetTable);
 	connect(openButton, &QPushButton::clicked, this, &ChordTableEditor::openFile);
 	connect(saveButton, &QPushButton::clicked, this, &ChordTableEditor::saveFile);
+	connect(m_learnButton, &QPushButton::toggled, this, &ChordTableEditor::setLearning);
+	// Only when the user stops it, not when the chord is entered
+	connect(m_learnButton, &QPushButton::clicked, this, [this](bool checked)
+	{
+		if (!checked) { m_learnStatus->setText(tr("Stopped. The chord was not changed.")); }
+	});
+	connect(m_undoLearnButton, &QPushButton::clicked, this, &ChordTableEditor::undoLearn);
+	connect(m_playChordButton, &QPushButton::toggled, this, [this](bool on) { play(on, false); });
+	connect(m_playArpeggioButton, &QPushButton::toggled, this, [this](bool on) { play(on, true); });
 	connect(addNoteButton, &QPushButton::clicked, this, [this, table]
 	{
 		table->addNote(m_chordModel.value());
@@ -138,9 +247,63 @@ ChordTableEditor::ChordTableEditor() :
 
 
 
-void ChordTableEditor::showChord(int index)
+ChordTableEditor::~ChordTableEditor() = default;
+
+
+
+
+void ChordTableEditor::showEvent(QShowEvent* event)
 {
+	updatePreviewLabel();
+	QWidget::showEvent(event);
+	// After the layout has been done
+	QTimer::singleShot(0, this, &ChordTableEditor::fitNotesHeight);
+}
+
+
+
+
+void ChordTableEditor::fitNotesHeight()
+{
+	const auto subWindow = parentWidget();
+	if (subWindow == nullptr || !isVisible() || m_notesLayout->count() == 0) { return; }
+
+	const int missing = m_notesWidget->sizeHint().height() - m_scrollArea->viewport()->height();
+	if (missing <= 0) { return; }
+
+	int height = subWindow->height() + missing;
+	int y = subWindow->y();
+	if (const auto workspace = subWindow->parentWidget())
+	{
+		height = std::min(height, workspace->height());
+		y = std::max(0, std::min(y, workspace->height() - height));
+	}
+	subWindow->setGeometry(subWindow->x(), y, subWindow->width(), height);
+}
+
+
+
+
+void ChordTableEditor::hideEvent(QHideEvent* event)
+{
+	// Not when the main window is minimized
+	if (!event->spontaneous())
+	{
+		m_learnButton->setChecked(false);
+		m_playChordButton->setChecked(false);
+		m_playArpeggioButton->setChecked(false);
+	}
+	QWidget::hideEvent(event);
+}
+
+
+
+
+void ChordTableEditor::showChord(int index, InstrumentTrack* track)
+{
+	if (track != nullptr) { m_previewTrack = track; }
 	m_chordModel.setValue(index);
+	updatePreviewLabel();
 	parentWidget()->show();
 	show();
 	setFocus();
@@ -178,6 +341,9 @@ void ChordTableEditor::updateForm()
 	{
 		m_notesLayout->addWidget(createNoteWidget(chord->note(i), i));
 	}
+	QTimer::singleShot(0, this, &ChordTableEditor::fitNotesHeight);
+	// Another chord was chosen, or notes were added or removed
+	if (m_playingTrack) { m_previewRefreshTimer->start(); }
 }
 
 
@@ -185,6 +351,9 @@ void ChordTableEditor::updateForm()
 
 void ChordTableEditor::updateChords(int removedChord)
 {
+	// After any other change, the saved chord could be put back in the wrong place
+	if (!m_changingChord) { clearUndo(); }
+
 	{
 		// The form is updated below, once
 		const QSignalBlocker blocker(&m_chordModel);
@@ -214,21 +383,27 @@ QWidget* ChordTableEditor::createNoteWidget(ChordNote* note, int index)
 	auto layout = new QVBoxLayout(frame);
 	layout->setSpacing(6);
 
-	const auto addKnob = [&](const QString& label, const QString& hint, const QString& unit, FloatModel& model)
+	const auto addKnob = [&](const QString& label, const QString& hint, const QString& unit, FloatModel& model,
+		const QString& toolTip)
 	{
 		auto knob = new Knob(KnobType::Bright26, label, frame);
 		knob->setModel(&model);
 		knob->setHintText(hint, unit);
+		knob->setToolTip(toolTip);
 		layout->addWidget(knob, 0, Qt::AlignHCenter);
 	};
-	addKnob(tr("VOL"), tr("Volume, relative to the played note:"), "%", note->m_volumeModel);
-	addKnob(tr("PAN"), tr("Panning, added to that of the played note:"), "", note->m_panningModel);
-
-	addKnob(tr("LEN"), tr("Length. Stacked notes can only be shorter, arpeggio notes also longer:"), "%", note->m_lengthModel);
+	addKnob(tr("VOL"), tr("Volume, relative to the played note:"), "%", note->m_volumeModel,
+		tr("Volume of this note, in percent of the played note. Drag up or down; double-click to type a value."));
+	addKnob(tr("PAN"), tr("Panning, added to that of the played note:"), "", note->m_panningModel,
+		tr("Panning of this note: left below 0, right above 0, added to the played note's panning."));
+	addKnob(tr("LEN"), tr("Length. Stacked notes can only be shorter, arpeggio notes also longer:"), "%",
+		note->m_lengthModel, tr("Length of this note, in percent. In an arpeggio it can be shorter or longer; "
+		"in a stacked chord only shorter."));
 
 	auto keySpin = new LcdSpinBox(3, frame, tr("Key"));
 	keySpin->setLabel(tr("KEY"));
-	keySpin->setToolTip(tr("Distance from the played note in semitones"));
+	keySpin->setToolTip(tr("Distance from the played note in semitones: 4 is a major third, 7 a fifth, "
+		"12 an octave, negative values go down. Drag up or down, or use the slider below."));
 	keySpin->setModel(&note->m_keyModel);
 	layout->addWidget(keySpin, 0, Qt::AlignHCenter);
 
@@ -258,7 +433,7 @@ QWidget* ChordTableEditor::createNoteWidget(ChordNote* note, int index)
 
 	// These buttons delete themselves by changing the table, so their clicks have to be queued
 	auto cloneButton = new QPushButton(tr("Clone"));
-	cloneButton->setToolTip(tr("Insert a copy after this note"));
+	cloneButton->setToolTip(tr("Inserts a copy of this note right after it, with all its settings."));
 	connect(cloneButton, &QPushButton::clicked, this, [this, index]
 	{
 		Engine::chordTable()->cloneNote(m_chordModel.value(), index);
@@ -268,7 +443,8 @@ QWidget* ChordTableEditor::createNoteWidget(ChordNote* note, int index)
 
 	auto removeButton = new QPushButton(tr("Delete"));
 	removeButton->setEnabled(index > 0);
-	removeButton->setToolTip(index > 0 ? tr("Remove this note") : tr("The first note can not be removed"));
+	removeButton->setToolTip(index > 0 ? tr("Removes this note from the chord.")
+		: tr("The first note can not be removed, a chord needs at least one note."));
 	connect(removeButton, &QPushButton::clicked, this, [this, index] { removeNote(index); }, Qt::QueuedConnection);
 	layout->addWidget(removeButton);
 
@@ -276,9 +452,10 @@ QWidget* ChordTableEditor::createNoteWidget(ChordNote* note, int index)
 	for (AutomatableModel* model : std::initializer_list<AutomatableModel*>{&note->m_keyModel, &note->m_volumeModel,
 		&note->m_panningModel, &note->m_lengthModel, &note->m_activeModel, &note->m_silencedModel, &note->m_randomModel, &note->m_bareModel})
 	{
-		connect(model, &Model::dataChanged, frame, [model]
+		connect(model, &Model::dataChanged, frame, [this, model]
 		{
 			if (model->controllerConnection() == nullptr && !model->isAutomated()) { Engine::getSong()->setModified(); }
+			if (m_playingTrack) { m_previewRefreshTimer->start(); }
 		});
 	}
 
@@ -384,6 +561,272 @@ void ChordTableEditor::removeNote(int index)
 {
 	Engine::chordTable()->removeNote(m_chordModel.value(), index);
 	Engine::getSong()->setModified();
+}
+
+
+void ChordTableEditor::setLearning(bool on)
+{
+	m_heldKeys.clear();
+	m_learnedKeys.clear();
+	m_learnButton->setText(on ? tr("Stop learning") : tr("Learn from MIDI"));
+
+	if (!on)
+	{
+		if (m_midiListener) { m_midiListener->setListening(false); }
+		return;
+	}
+
+	if (!m_midiListener) { m_midiListener = std::make_unique<MidiListener>(this); }
+	if (!m_midiListener->hasInput())
+	{
+		m_learnStatus->setText(tr("No MIDI input was found. Connect a keyboard or choose the MIDI interface "
+			"in Edit > Settings > MIDI, then try again."));
+		m_learnButton->setChecked(false);
+		return;
+	}
+	m_midiListener->setListening(true);
+	m_learnStatus->setText(tr("Play the chord on your MIDI keyboard, all together or one key after the other. "
+		"It is entered when all keys are released."));
+}
+
+
+
+
+void ChordTableEditor::learnKey(int key, bool pressed)
+{
+	if (!m_learnButton->isChecked()) { return; }
+
+	if (pressed)
+	{
+		m_heldKeys.insert(key);
+		if (std::find(m_learnedKeys.begin(), m_learnedKeys.end(), key) == m_learnedKeys.end())
+		{
+			m_learnedKeys.push_back(key);
+		}
+		m_learnStatus->setText(tr("Played: %1. Release all keys to enter the chord.").arg(learnedKeyNames()));
+	}
+	// Keys held down before learning started are ignored
+	else if (m_heldKeys.erase(key) > 0 && m_heldKeys.empty())
+	{
+		finishLearning();
+	}
+}
+
+
+
+
+QString ChordTableEditor::learnedKeyNames() const
+{
+	static const char* const names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+	QStringList result;
+	for (const int key : m_learnedKeys) { result << names[((key % 12) + 12) % 12]; }
+	return result.join(" ");
+}
+
+
+
+
+void ChordTableEditor::finishLearning()
+{
+	const auto table = Engine::chordTable();
+	const int index = m_chordModel.value();
+	int leftOut = 0;
+	const auto distances = ChordTable::distancesFromKeys(m_learnedKeys, &leftOut);
+	const QString played = learnedKeyNames();
+	m_learnButton->setChecked(false);
+
+	QDomDocument document;
+	QDomElement element = document.createElement("chord");
+	if (distances.empty() || !table->saveChord(index, document, element)) { return; }
+
+	m_changingChord = true;
+	table->setChordKeys(index, distances);
+	m_changingChord = false;
+	Engine::getSong()->setModified();
+
+	m_undoChord = index;
+	m_undoDocument = document;
+	m_undoElement = element;
+	m_undoLearnButton->setEnabled(true);
+
+	QStringList text;
+	for (const int distance : distances) { text << QString::number(distance); }
+	QString status = tr("Played: %1. Entered as %2.").arg(played, text.join(", "));
+	if (leftOut > 0)
+	{
+		status += " " + tr("Left out %n key(s) more than %1 semitones above the lowest.", nullptr, leftOut)
+			.arg(ChordNote::MaxKeyDistance);
+	}
+	m_learnStatus->setText(status);
+}
+
+
+
+
+void ChordTableEditor::undoLearn()
+{
+	if (m_undoChord < 0) { return; }
+
+	m_changingChord = true;
+	const bool restored = Engine::chordTable()->restoreChord(m_undoChord, m_undoElement);
+	m_changingChord = false;
+	if (restored)
+	{
+		m_chordModel.setValue(m_undoChord);
+		Engine::getSong()->setModified();
+		m_learnStatus->setText(tr("The chord is back as it was."));
+	}
+	clearUndo();
+}
+
+
+
+
+void ChordTableEditor::clearUndo()
+{
+	m_undoChord = -1;
+	m_undoDocument.clear();
+	m_undoElement.clear();
+	m_undoLearnButton->setEnabled(false);
+}
+
+
+namespace
+{
+//! The Play button plays this key: middle C, as LMMS counts it
+constexpr int PreviewKey = Octave::Octave_4 + Key::C;
+}
+
+
+
+
+InstrumentTrack* ChordTableEditor::previewTrack() const
+{
+	if (m_previewTrack) { return m_previewTrack; }
+	if (const auto window = InstrumentTrackView::topLevelInstrumentTrackWindow()) { return window->model(); }
+	for (const auto track : Engine::getSong()->tracks())
+	{
+		if (const auto instrumentTrack = dynamic_cast<InstrumentTrack*>(track)) { return instrumentTrack; }
+	}
+	return nullptr;
+}
+
+
+
+
+void ChordTableEditor::updatePreviewLabel()
+{
+	const auto track = previewTrack();
+	m_playChordButton->setEnabled(track != nullptr);
+	m_playArpeggioButton->setEnabled(track != nullptr);
+	if (track == nullptr)
+	{
+		m_previewLabel->setText(tr("No instrument to play on"));
+		const QString toolTip = tr("Add an instrument track to the song to hear the chords.");
+		m_playChordButton->setToolTip(toolTip);
+		m_playArpeggioButton->setToolTip(toolTip);
+		return;
+	}
+
+	m_previewLabel->setText(tr("On %1:").arg(track->name()));
+	const QString common = tr("Click again to stop. While it plays, your changes are heard at once, also choosing "
+		"another chord. The song is not changed. To play on another instrument, click \"Edit\" on its chord tab.");
+	m_playChordButton->setToolTip(tr("Click to hear this chord stacked on \"%1\", from C4, with the range set on its "
+		"stacking tab. Its arpeggio is held off meanwhile, so all notes sound together. %2").arg(track->name(), common));
+	m_playArpeggioButton->setToolTip(tr("Click to hear this chord as an arpeggio on \"%1\", from C4, with the "
+		"settings of its arpeggio tab (range, repeats, time, gate, direction, mode...). If its stacking is on, "
+		"each arpeggio note is stacked, as in the song. %2").arg(track->name(), common));
+}
+
+
+
+
+void ChordTableEditor::clearPreviewChord(InstrumentTrack* track)
+{
+	if (track == nullptr) { return; }
+	track->noteStacking().setPreviewChord(-1);
+	track->arpeggio().setPreviewChord(-1);
+	track->arpeggio().setPreviewOff(false);
+}
+
+
+
+
+void ChordTableEditor::play(bool on, bool arpeggio)
+{
+	auto button = arpeggio ? m_playArpeggioButton : m_playChordButton;
+	button->setText(on ? tr("Stop") : (arpeggio ? tr("Play arpeggio") : tr("Play chord")));
+
+	if (on)
+	{
+		// Only one plays at a time. This stops the other one, if it plays.
+		(arpeggio ? m_playChordButton : m_playArpeggioButton)->setChecked(false);
+
+		clearPreviewChord(m_previewedTrack);
+		updatePreviewLabel();
+		const auto track = previewTrack();
+		if (track == nullptr)
+		{
+			button->setChecked(false);
+			return;
+		}
+
+		m_playingArpeggio = arpeggio;
+		if (arpeggio) { track->arpeggio().setPreviewChord(m_chordModel.value()); }
+		else
+		{
+			track->arpeggio().setPreviewOff(true);
+			track->noteStacking().setPreviewChord(m_chordModel.value());
+		}
+
+		++m_previewGeneration;
+		m_previewedTrack = track;
+		m_playingTrack = track;
+		track->pianoModel()->handleKeyPress(PreviewKey);
+		return;
+	}
+
+	// The other button stopped this one before starting, or this one never started
+	if (!m_playingTrack || m_playingArpeggio != arpeggio) { return; }
+
+	m_previewRefreshTimer->stop();
+	const QPointer<InstrumentTrack> track = m_playingTrack;
+	m_playingTrack = nullptr;
+	track->pianoModel()->handleKeyRelease(PreviewKey);
+
+	// The audio threads see the release a little later, and must not fall back to the track's own settings before
+	const int generation = ++m_previewGeneration;
+	QTimer::singleShot(250, this, [this, track, generation]
+	{
+		if (generation == m_previewGeneration) { clearPreviewChord(track); }
+	});
+}
+
+
+
+
+void ChordTableEditor::refreshPreview()
+{
+	// The track was deleted, for example by opening another project
+	if (!m_playingTrack)
+	{
+		m_playChordButton->setChecked(false);
+		m_playArpeggioButton->setChecked(false);
+		return;
+	}
+
+	const auto track = m_playingTrack.data();
+	if (m_playingArpeggio)
+	{
+		// The arpeggio reads the chord for each of its notes, so the next one is already new
+		track->arpeggio().setPreviewChord(m_chordModel.value());
+		return;
+	}
+
+	// Stacked notes are made when the key is pressed, so press it again
+	track->noteStacking().setPreviewChord(m_chordModel.value());
+	track->pianoModel()->handleKeyRelease(PreviewKey);
+	track->pianoModel()->handleKeyPress(PreviewKey);
 }
 
 

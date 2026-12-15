@@ -25,6 +25,8 @@
 #ifndef LMMS_INSTRUMENT_FUNCTIONS_H
 #define LMMS_INSTRUMENT_FUNCTIONS_H
 
+#include <atomic>
+
 #include "AutomatableModel.h"
 #include "ComboBoxModel.h"
 #include "JournallingObject.h"
@@ -55,6 +57,11 @@ public:
 
 	void processNote( NotePlayHandle* n );
 
+	//! While \p index is not -1, that chord is played instead of the selected one, also if
+	//! stacking is switched off. Used by the chord editor to let the user hear a chord.
+	void setPreviewChord(int index) { m_previewChord = index; }
+	bool isEnabled() const { return m_previewChord >= 0 || m_chordsEnabledModel.value(); }
+
 
 	void saveSettings( QDomDocument & _doc, QDomElement & _parent ) override;
 	void loadSettings( const QDomElement & _this ) override;
@@ -69,9 +76,12 @@ private slots:
 	void updateChords(int removedChord = -1);
 
 private:
+	int chordIndex() const { const int preview = m_previewChord; return preview >= 0 ? preview : m_chordsModel.value(); }
+
 	BoolModel m_chordsEnabledModel;
 	ComboBoxModel m_chordsModel;
 	FloatModel m_chordRangeModel;
+	std::atomic<int> m_previewChord = -1;
 
 
 	friend class gui::InstrumentFunctionNoteStackingView;
@@ -99,6 +109,12 @@ public:
 
 	void processNote( NotePlayHandle* n );
 
+	//! See InstrumentFunctionNoteStacking::setPreviewChord()
+	void setPreviewChord(int index) { m_previewChord = index; }
+	//! While on, the arpeggio is switched off, so that the chord editor can play a plain chord
+	void setPreviewOff(bool off) { m_previewOff = off; }
+	bool isEnabled() const { return !m_previewOff && (m_previewChord >= 0 || m_arpEnabledModel.value()); }
+
 
 	void saveSettings( QDomDocument & _doc, QDomElement & _parent ) override;
 	void loadSettings( const QDomElement & _this ) override;
@@ -120,8 +136,12 @@ private:
 		Sync
 	} ;
 
+	int chordIndex() const { const int preview = m_previewChord; return preview >= 0 ? preview : m_arpModel.value(); }
+
 	BoolModel m_arpEnabledModel;
 	ComboBoxModel m_arpModel;
+	std::atomic<int> m_previewChord = -1;
+	std::atomic<bool> m_previewOff = false;
 	FloatModel m_arpRangeModel;
 	FloatModel m_arpRepeatsModel;
 	FloatModel m_arpCycleModel;

@@ -153,6 +153,17 @@ public:
 	void cloneNote(int chordIndex, int noteIndex);
 	bool removeNote(int chordIndex, int noteIndex);
 
+	//! Turns keys played together into the distances of a chord: the lowest key is the base note,
+	//! the others follow from low to high. Repeated keys count once. Keys more than
+	//! ChordNote::MaxKeyDistance above the lowest are left out, and counted in \p leftOut.
+	static std::vector<int> distancesFromKeys(std::vector<int> keys, int* leftOut = nullptr);
+	//! Replaces all notes of a chord by new ones with the given distances and default settings
+	bool setChordKeys(int chordIndex, const std::vector<int>& distances);
+	//! Writes one chord into \p element, for restoreChord()
+	bool saveChord(int chordIndex, QDomDocument& doc, QDomElement& element) const;
+	//! Gives a chord back the name and notes saved by saveChord()
+	bool restoreChord(int chordIndex, const QDomElement& element);
+
 	bool loadFile(const QString& fileName);
 	bool saveFile(const QString& fileName);
 
@@ -175,6 +186,7 @@ private:
 	Chords readChords(const QDomElement& element);
 	void replaceChords(Chords chords);
 	int appendChord(std::unique_ptr<Chord> chord);
+	void replaceNotes(int chordIndex, std::vector<std::unique_ptr<ChordNote>> notes);
 	bool isValid(int chordIndex, int noteIndex) const;
 
 	Chords m_chords;

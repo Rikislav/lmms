@@ -192,8 +192,11 @@ public:
 
 	bool isArpeggioEnabled() const
 	{
-		return m_arpeggio.m_arpEnabledModel.value();
+		return m_arpeggio.isEnabled();
 	}
+
+	InstrumentFunctionNoteStacking& noteStacking() { return m_noteStacking; }
+	InstrumentFunctionArpeggio& arpeggio() { return m_arpeggio; }
 
 	// simple helper for removing midiport-XML-node when loading presets
 	static void removeMidiPortNode( DataFile& dataFile );

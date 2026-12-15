@@ -31,6 +31,7 @@
 #include "ComboBoxModel.h"
 #include "Engine.h"
 #include "InstrumentFunctions.h"
+#include "panning.h"
 #include "Song.h"
 #include "volume.h"
 
@@ -206,6 +207,78 @@ private slots:
 		QCOMPARE((*table->chord(index))[0], 5);
 		QVERIFY(table->chord(index)->note(0)->m_volumeModel.isAutomated());
 		song->clearProject();
+	}
+
+	//! Keys played on a MIDI keyboard, in any order, become distances from the lowest
+	void testDistancesFromKeys()
+	{
+		int leftOut = -1;
+		QCOMPARE(ChordTable::distancesFromKeys({67, 60, 64}, &leftOut), (std::vector{0, 4, 7}));
+		QCOMPARE(leftOut, 0);
+		// Repeated keys count once, octaves are kept
+		QCOMPARE(ChordTable::distancesFromKeys({48, 52, 48, 55, 60}), (std::vector{0, 4, 7, 12}));
+		QCOMPARE(ChordTable::distancesFromKeys({61}), (std::vector{0}));
+		// The table's limit is 30 semitones above the base note
+		QCOMPARE(ChordTable::distancesFromKeys({40, 70, 71, 90}, &leftOut), (std::vector{0, 30}));
+		QCOMPARE(leftOut, 2);
+		QVERIFY(ChordTable::distancesFromKeys({}, &leftOut).empty());
+		QCOMPARE(leftOut, 0);
+	}
+
+	//! A learned chord replaces the notes, and can be put back as it was
+	void testSetAndRestoreChord()
+	{
+		const auto table = Engine::chordTable();
+		const int index = table->cloneChord(1);
+		table->renameChord(index, "Mine");
+		table->chord(index)->note(1)->m_panningModel.setValue(-40);
+
+		QDomDocument doc;
+		QDomElement saved = doc.createElement("chord");
+		QVERIFY(table->saveChord(index, doc, saved));
+
+		QVERIFY(table->setChordKeys(index, {0, 3, 7, 10}));
+		auto chord = table->chord(index);
+		QCOMPARE(keys(chord), (std::vector{0, 3, 7, 10}));
+		QCOMPARE(chord->getName(), QString("Mine"));
+		QCOMPARE(chord->note(1)->m_panningModel.value(), static_cast<float>(PanningCenter));
+		QCOMPARE(chord->note(3)->displayName(), QString("Note 4"));
+
+		table->renameChord(index, "Changed");
+		QVERIFY(table->restoreChord(index, saved));
+		chord = table->chord(index);
+		QCOMPARE(keys(chord), (std::vector{0, 4, 7}));
+		QCOMPARE(chord->getName(), QString("Mine"));
+		QCOMPARE(chord->note(1)->m_panningModel.value(), -40.f);
+
+		QVERIFY(!table->setChordKeys(index, {}));
+		QVERIFY(!table->setChordKeys(table->size(), {0}));
+		QVERIFY(!table->restoreChord(index, doc.createElement("chord")));
+		QCOMPARE(keys(table->chord(index)), (std::vector{0, 4, 7}));
+	}
+
+	//! The chord editor's Play button switches stacking or arpeggio on only while it plays
+	void testPreviewChord()
+	{
+		InstrumentFunctionNoteStacking stacking(nullptr);
+		InstrumentFunctionArpeggio arpeggio(nullptr);
+		QVERIFY(!stacking.isEnabled());
+		QVERIFY(!arpeggio.isEnabled());
+		stacking.setPreviewChord(5);
+		arpeggio.setPreviewChord(0);
+		QVERIFY(stacking.isEnabled());
+		QVERIFY(arpeggio.isEnabled());
+		stacking.setPreviewChord(-1);
+		arpeggio.setPreviewChord(-1);
+		QVERIFY(!stacking.isEnabled());
+		QVERIFY(!arpeggio.isEnabled());
+
+		// "Play chord" holds a switched-on arpeggio off
+		arpeggio.setPreviewOff(true);
+		arpeggio.setPreviewChord(0);
+		QVERIFY(!arpeggio.isEnabled());
+		arpeggio.setPreviewOff(false);
+		QVERIFY(arpeggio.isEnabled());
 	}
 
 	//! A chord is found by its name if its position differs
